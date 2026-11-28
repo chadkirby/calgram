@@ -4,6 +4,7 @@ import type { Meal } from "../data";
 import {
   computePredictedMeals,
   forgetMeal,
+  nearestSlot,
   readHandled,
   showingSlots,
   writeHandled,
@@ -113,6 +114,24 @@ describe("showingSlots: accepted and dismissed slots", () => {
       { food: "kibble", minutes: 18 * 60 + 30 },
     ];
     expect(showingSlots(KIBBLE, [], handled)).toHaveLength(1);
+  });
+});
+
+describe("nearestSlot", () => {
+  it("picks the slot closest to the time, before or after it", () => {
+    expect(times([nearestSlot(KIBBLE, 15 * 60)!])).toEqual(["14:00"]);
+    expect(times([nearestSlot(KIBBLE, 17 * 60)!])).toEqual(["18:30"]);
+    expect(times([nearestSlot(KIBBLE, 23 * 60 + 30)!])).toEqual(["22:00"]);
+  });
+
+  it("takes the earlier slot when two are the same distance away", () => {
+    const slots = [slot("14:00"), slot("18:00")];
+    expect(times([nearestSlot(slots, 16 * 60)!])).toEqual(["14:00"]);
+    expect(times([nearestSlot(slots.toReversed(), 16 * 60)!])).toEqual(["14:00"]);
+  });
+
+  it("gives nothing when no slots are left", () => {
+    expect(nearestSlot([], 16 * 60)).toBeUndefined();
   });
 });
 

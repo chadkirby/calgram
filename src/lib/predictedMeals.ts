@@ -104,6 +104,28 @@ export function showingSlots<S extends PredictedSlot>(
   return open.filter((slot) => !byMeal.has(slot));
 }
 
+/**
+ * The slot nearest `minutes` (minutes since midnight), or undefined when there are none.
+ * Equal distances go to the earlier slot.
+ */
+export function nearestSlot<S extends PredictedSlot>(
+  slots: readonly S[],
+  minutes: number,
+): S | undefined {
+  let nearest: S | undefined;
+  for (const slot of slots) {
+    const apart = Math.abs(slot.minutes - minutes);
+    if (
+      !nearest ||
+      apart < Math.abs(nearest.minutes - minutes) ||
+      (apart === Math.abs(nearest.minutes - minutes) && slot.minutes < nearest.minutes)
+    ) {
+      nearest = slot;
+    }
+  }
+  return nearest;
+}
+
 /** A handled list without the entry for a meal that no longer exists. */
 export function forgetMeal(handled: readonly HandledSlot[], mealId: string): HandledSlot[] {
   return handled.filter((entry) => entry.mealId !== mealId);

@@ -38,7 +38,7 @@ import { UnitPreferenceManager } from "../utils/UnitPreferenceManager";
 import { app } from "../../jazz/jazz.generated";
 import { useAccount } from "@/lib/account";
 import { useMealsIncludingDay, type Meal } from "@/lib/data";
-import { usePredictedMeals, type PredictedMeal } from "@/lib/predictedMeals";
+import { nearestSlot, usePredictedMeals, type PredictedMeal } from "@/lib/predictedMeals";
 import { useOnReturnAfterAway } from "@/hooks/useOnReturnAfterAway";
 
 /**
@@ -81,6 +81,12 @@ function DailyPageContent() {
   const { predicted, accept, markAccepted, dismiss, mealDeleted } = usePredictedMeals(
     meals,
     selectedDate,
+  );
+  // Add Meal starts from the predicted meal nearest the time the sheet was opened.
+  const [addMealOpenedAt, setAddMealOpenedAt] = useState(0);
+  const addMealSuggestion = useMemo(
+    () => nearestSlot(predicted, addMealOpenedAt),
+    [predicted, addMealOpenedAt],
   );
   const datePickerInputRef = useRef<HTMLInputElement>(null);
 
@@ -211,6 +217,8 @@ function DailyPageContent() {
 
   // Handle adding new meal
   const handleAddMeal = () => {
+    const now = DateTime.now();
+    setAddMealOpenedAt(now.hour * 60 + now.minute);
     setIsAddMealDialogOpen(true);
   };
 
@@ -540,6 +548,7 @@ function DailyPageContent() {
             onCancel={handleAddMealCancel}
             showImport={false}
             defaultDate={CalorieCalculator.formatDateForInput(selectedDate)}
+            suggestedFood={addMealSuggestion}
           />
         </DialogContent>
       </Dialog>

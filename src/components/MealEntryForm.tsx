@@ -71,6 +71,11 @@ interface MealEntryFormProps {
   defaultDate?: string; // Default date for create mode (YYYY-MM-DD format)
   /** Create mode: start from a predicted meal's values instead of an empty form. */
   prefill?: MealPrefill;
+  /**
+   * Create mode: the food to start with when the form would otherwise guess one. Only
+   * the food, its category and its calories are filled in.
+   */
+  suggestedFood?: Pick<Meal, "foodName" | "foodCategory" | "caloriesPerGram">;
 }
 
 /** What a predicted meal fills the form with. Its time is `timestamp`'s local time. */
@@ -92,6 +97,7 @@ export function MealEntryForm({
   title,
   defaultDate,
   prefill,
+  suggestedFood,
 }: MealEntryFormProps) {
   const { updateSyncStatus } = useNetworkStatus();
   const db = useDb();
@@ -252,17 +258,29 @@ export function MealEntryForm({
 
     if (mealEntries.length === 0) return;
 
-    const prediction = FoodPredictor.getTopFoodPredictions(mealEntries, new Date(), 4, 1)[0];
-    if (!prediction) return;
-
-    const predictedFood = prediction.foodName;
-    const resolvedCategory =
-      FoodPredictor.resolveCategoryForFood(foodIntelligence, predictedFood, prediction.entries) ||
-      "";
+    // The page's suggestion knows what the day still expects; the form's own guess doesn't.
+    let predictedFood: string;
+    let resolvedCategory: string;
+    if (suggestedFood) {
+      predictedFood = suggestedFood.foodName;
+      resolvedCategory = suggestedFood.foodCategory;
+    } else {
+      const prediction = FoodPredictor.getTopFoodPredictions(mealEntries, new Date(), 4, 1)[0];
+      if (!prediction) return;
+      predictedFood = prediction.foodName;
+      resolvedCategory =
+        FoodPredictor.resolveCategoryForFood(foodIntelligence, predictedFood, prediction.entries) ||
+        "";
+    }
 
     // If food intelligence has a lastUsedCPG for this food, prefill calories per display unit (keep current unit)
     let caloriesPerDisplayValue = formData.caloriesPerDisplayValue;
-    if (foodIntelligence?.foodData?.[predictedFood]?.lastUsedCPG != null) {
+    if (suggestedFood) {
+      caloriesPerDisplayValue = CalorieUnitConverter.fromCaloriesPerGram(
+        suggestedFood.caloriesPerGram,
+        formData.calorieUnit,
+      );
+    } else if (foodIntelligence?.foodData?.[predictedFood]?.lastUsedCPG != null) {
       const cpg = foodIntelligence.foodData[predictedFood].lastUsedCPG;
       caloriesPerDisplayValue = CalorieUnitConverter.fromCaloriesPerGram(cpg, formData.calorieUnit);
     }

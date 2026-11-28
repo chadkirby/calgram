@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { DateTime } from "luxon";
 import {
   addMeal,
@@ -66,6 +66,7 @@ async function predictedSummary(page: Page) {
     }),
   );
 }
+const foodName = (sheet: Locator) => sheet.getByRole("group", { name: "Food Name" });
 /** The meal list's own empty state (the pie chart has another). */
 const EMPTY_LIST = "Start logging meals to see them here";
 const SKELETON = ["8:00 AM raw 10g", "1:00 PM kibble 10g", "7:00 PM kibble 18g"];
@@ -231,6 +232,44 @@ test("the sheet shows the weight in the profile's unit and leaves the preference
 
   const addSheet = await openAddMeal(page);
   await expect(addSheet.getByRole("combobox", { name: /weight unit/i })).toContainText("oz");
+});
+
+test("Add Meal starts from the nearest predicted meal still showing", async ({ page }) => {
+  await startNewAccount(page);
+  await seedRoutine(page);
+  await expect(predictedRows(page)).toHaveCount(3);
+  // 12:30 PM: the 1:00 PM kibble is nearest. (Set after launch, which needs the real clock.)
+  await page.clock.setFixedTime(
+    DateTime.now().set({ hour: 12, minute: 30, second: 0, millisecond: 0 }).toJSDate(),
+  );
+  const close = async (sheet: Locator) => {
+    await page.keyboard.press("Escape");
+    await expect(sheet).toBeHidden();
+  };
+
+  // Only the food is filled in: the time is now and the weight is left to enter.
+  let sheet = await openAddMeal(page);
+  await expect(foodName(sheet)).toContainText("kibble");
+  await expect(sheet.getByRole("group", { name: "Food Category" })).toContainText("Dry food");
+  await expect(sheet.getByLabel("Calorie density input")).toHaveValue("3.50");
+  await expect(sheet.getByLabel("Meal weight input")).toHaveValue("");
+  await expect(sheet.getByRole("group", { name: "Time" })).toContainText("12:30");
+  await close(sheet);
+  await expect(predictedRows(page)).toHaveCount(3);
+
+  // With that prediction dismissed, the 8:00 AM raw is nearer than the 7:00 PM kibble.
+  await page.getByRole("button", { name: "Dismiss predicted kibble" }).first().click();
+  await expect(predictedRows(page)).toHaveCount(2);
+  sheet = await openAddMeal(page);
+  await expect(foodName(sheet)).toContainText("raw");
+  await close(sheet);
+
+  // With raw logged, only the 7:00 PM kibble is left.
+  await page.getByRole("button", { name: "Log raw, 10g, now" }).click();
+  await expect(predictedRows(page)).toHaveCount(1);
+  sheet = await openAddMeal(page);
+  await expect(foodName(sheet)).toContainText("kibble");
+  await close(sheet);
 });
 
 test("four logged days are not enough for predictions", async ({ page }) => {
