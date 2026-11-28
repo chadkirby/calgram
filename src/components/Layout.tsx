@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { Outlet, useNavigate, useLocation } from "react-router-dom";
 import { AuthButton } from "../AuthButton";
 import { SettingsDialog } from "./SettingsDialog";
@@ -6,6 +7,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { SettingsIcon } from "lucide-react";
 import { useDesiredPath } from "@/hooks/useDesiredPath";
 import { useAccount } from "@/lib/account";
+import { clearPasskeySignInMessage } from "@/lib/passkeySignIn";
 
 const controlClass =
   "bg-stone-100 py-1 px-2 sm:py-1.5 sm:px-3 text-xs sm:text-sm rounded-md text-muted-foreground";
@@ -35,6 +37,10 @@ export function Layout() {
   const isAuthenticated = status === "ready" || isOpening;
   const navigate = useNavigate();
   const location = useLocation();
+  // A sign-in error belongs to the welcome screen: going anywhere else drops it.
+  useEffect(() => {
+    if (location.pathname !== "/") clearPasskeySignInMessage();
+  }, [location.pathname]);
 
   const desiredPath = useDesiredPath();
   // Opening at the home page, show the tab the account will land on.

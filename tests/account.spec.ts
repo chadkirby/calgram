@@ -152,6 +152,13 @@ test("a failed header Sign in shows why under Start, and keeps a redirect", asyn
   await signIn.click();
   await expect(page).toHaveURL(/\/$/);
   await expect(reason).toContainText("passkey");
+
+  // The error belongs to that attempt: leaving and coming back doesn't show it again.
+  await page.getByRole("link", { name: "Read Sammy’s story" }).click();
+  await expect(page).toHaveURL(/\/about$/);
+  await page.goBack();
+  await expect(page.getByRole("button", { name: "Start", exact: true })).toBeVisible();
+  await expect(reason).toHaveCount(0);
 });
 
 test("saving a passkey from Settings hides the offer banner right away", async ({ browser }) => {

@@ -29,9 +29,7 @@ function subscribe(listener: () => void) {
   };
 }
 
-export const getPasskeySignIn = () => state;
-
-export const usePasskeySignIn = () => useSyncExternalStore(subscribe, getPasskeySignIn);
+export const usePasskeySignIn = () => useSyncExternalStore(subscribe, () => state);
 
 export const clearPasskeySignInMessage = () => setState({ message: null });
 
