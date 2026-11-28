@@ -89,21 +89,22 @@ export function LandingPage() {
         <AccountChecking />
       ) : (
         <div className="flex flex-col items-center gap-3">
-          <div className="flex items-center gap-3 sm:gap-4">
-            <Button className="btn-touch px-5 sm:px-6" onClick={openNameStep} disabled={busy}>
-              Start
-            </Button>
-            {status === "signed-out" && (
+          <Button className="btn-touch px-5 sm:px-6" onClick={openNameStep} disabled={busy}>
+            Start
+          </Button>
+          {status === "signed-out" && (
+            <p className="text-sm text-muted-foreground">
+              Already have an account?{" "}
               <Button
-                className="btn-touch px-5 sm:px-6"
-                variant="outline"
+                variant="link"
+                className="h-auto p-0 text-sm"
                 onClick={handleReturning}
                 disabled={busy}
               >
-                I've used Sammygram before
+                Sign in with your passkey
               </Button>
-            )}
-          </div>
+            </p>
+          )}
           {/* While the name step is open, its error shows inside the dialog instead. */}
           {message && !open && (
             <p role="alert" className="max-w-md text-sm text-muted-foreground">

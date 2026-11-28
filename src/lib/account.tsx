@@ -147,7 +147,7 @@ export type ReturningResult =
   | { kind: "classic"; handle: Uint8Array }
   | { kind: "error"; message: string };
 
-/** "I've used Sammygram before": one passkey prompt, routed by its handle (KTD7). */
+/** "Sign in with your passkey": one passkey prompt, routed by its handle (KTD7). */
 export async function signInWithPasskey(): Promise<ReturningResult> {
   const route = await promptForPasskey();
   if (route.kind !== "restore") return route;

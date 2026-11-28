@@ -51,13 +51,8 @@ export function AuthButton() {
     if (await save()) await logOut();
   }
 
-  if (status === "signed-out") {
-    return (
-      <button className={buttonClass} onClick={() => navigate("/")}>
-        Log in
-      </button>
-    );
-  }
+  // Signed out, the welcome screen is where you start or sign in; nothing goes here.
+  if (status === "signed-out") return null;
 
   return (
     <>

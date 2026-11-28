@@ -102,11 +102,7 @@ export function Layout() {
               )}
             </div>
             <div className="flex items-center gap-3">
-              {isAuthenticated ? (
-                <span className="text-sm text-muted-foreground">Logged in</span>
-              ) : (
-                <span className="text-sm text-muted-foreground">Authenticate to sync data</span>
-              )}
+              {isAuthenticated && <span className="text-sm text-muted-foreground">Logged in</span>}
               {isOpening ? (
                 <OpeningControls />
               ) : (
