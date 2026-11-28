@@ -69,7 +69,20 @@ interface MealEntryFormProps {
   showImport?: boolean; // Only show import on create mode
   title?: string; // Custom title for the form
   defaultDate?: string; // Default date for create mode (YYYY-MM-DD format)
+  /** Create mode: start from a predicted meal's values instead of an empty form. */
+  prefill?: MealPrefill;
 }
+
+/** What a predicted meal fills the form with. Its time is `timestamp`'s local time. */
+export type MealPrefill = Pick<
+  Meal,
+  | "timestamp"
+  | "foodName"
+  | "foodCategory"
+  | "caloriesPerGram"
+  | "caloriesPerDisplayUnit"
+  | "weightInGrams"
+>;
 
 export function MealEntryForm({
   mode,
@@ -78,6 +91,7 @@ export function MealEntryForm({
   onCancel,
   title,
   defaultDate,
+  prefill,
 }: MealEntryFormProps) {
   const { updateSyncStatus } = useNetworkStatus();
   const db = useDb();
@@ -121,6 +135,26 @@ export function MealEntryForm({
       };
     }
 
+    if (mode === "create" && prefill) {
+      const dateTime = DateTime.fromISO(prefill.timestamp);
+      const calorieUnit = prefill.caloriesPerDisplayUnit || preferredCalorieUnit;
+      return {
+        date: dateTime.toISODate() || getCurrentDate(),
+        time: dateTime.toFormat("HH:mm"),
+        foodName: prefill.foodName,
+        foodCategory: prefill.foodCategory,
+        caloriesPerDisplayValue: CalorieUnitConverter.fromCaloriesPerGram(
+          prefill.caloriesPerGram,
+          calorieUnit,
+        ),
+        calorieUnit,
+        // In the profile's unit, so saving doesn't change the account's preference.
+        weightValue: WeightConverter.fromGrams(prefill.weightInGrams, preferredWeightUnit),
+        weightUnit: preferredWeightUnit,
+        notes: "",
+      };
+    }
+
     return {
       date: defaultDate || getCurrentDate(),
       time: getCurrentTime(),
@@ -145,7 +179,7 @@ export function MealEntryForm({
   const [prefilled, setPrefilled] = React.useState<{
     foodName?: string;
     foodCategory?: string;
-  } | null>(null);
+  } | null>(prefill ? { foodName: prefill.foodName, foodCategory: prefill.foodCategory } : null);
 
   // Real-time validation helper
   const validateField = (field: keyof MealFormValues, value: any) => {
@@ -742,8 +776,8 @@ export function MealEntryForm({
 
         {prefilled?.foodName && !errors.foodName && (
           <p className="mt-3 flex items-center gap-1.5 px-1 text-sm text-muted-foreground">
-            <Sparkles className="size-3.5" aria-hidden="true" /> Filled in from {userName}’s recent
-            meals
+            <Sparkles className="size-3.5" aria-hidden="true" />{" "}
+            {prefill ? "Predicted" : "Filled in"} from {userName}’s recent meals
           </p>
         )}
       </div>
