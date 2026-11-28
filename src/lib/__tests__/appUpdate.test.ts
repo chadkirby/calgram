@@ -178,6 +178,17 @@ describe("registerServiceWorker", () => {
     expect(next.postMessage).toHaveBeenCalledWith("skip-waiting");
   });
 
+  it("switches when restored from the back-forward cache", async () => {
+    await start();
+    await load();
+    const next = new FakeWorker("installed");
+    registration.waiting = next;
+    window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: false }));
+    expect(next.postMessage).not.toHaveBeenCalled();
+    window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+    expect(next.postMessage).toHaveBeenCalledWith("skip-waiting");
+  });
+
   it("stops watching a build whose install failed", async () => {
     const next = new FakeWorker("installing");
     registration.update.mockImplementation(async () => {

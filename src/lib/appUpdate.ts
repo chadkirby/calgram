@@ -131,6 +131,11 @@ export function registerServiceWorker() {
         document.addEventListener("visibilitychange", () => {
           if (document.visibilityState === "visible") onShown(registration);
         });
+        // A page restored from the back-forward cache fires `pageshow` rather than a
+        // visibility change (as in src/hooks/useOnReturnAfterAway.ts).
+        window.addEventListener("pageshow", (event) => {
+          if (event.persisted) onShown(registration);
+        });
       })
       .catch((error: unknown) => console.warn("Service worker registration failed:", error));
   });
