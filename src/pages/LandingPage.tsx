@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -13,6 +13,7 @@ import { useNetworkStatus } from "@/hooks/useNetworkStatus";
 import { nativeSetup, startNewAccount, useAccount } from "@/lib/account";
 import {
   clearPasskeySignInMessage,
+  getPasskeySignIn,
   signInFromPasskey,
   usePasskeySignIn,
 } from "@/lib/passkeySignIn";
@@ -39,11 +40,16 @@ export function LandingPage() {
   // A Start error, with the sign-in count when it happened: a sign-in since replaces it.
   const [startError, setStartError] = useState<{ text: string; attempts: number } | null>(null);
   const signIn = usePasskeySignIn();
-  // Leaving the welcome screen drops a sign-in error, as it does a Start error.
-  useEffect(() => clearPasskeySignInMessage, []);
+  // A sign-in error already finished when this screen opened is from an earlier visit:
+  // hide it. One still running (the header's Sign in brings you here mid-prompt) shows.
+  const [staleAttempt] = useState(() => {
+    const { busy, message, attempts } = getPasskeySignIn();
+    return message && !busy ? attempts : null;
+  });
+  const signInMessage = signIn.attempts === staleAttempt ? null : signIn.message;
   const busy = starting || signIn.busy;
   const startMessage = startError?.attempts === signIn.attempts ? startError.text : null;
-  const message = startMessage ?? signIn.message;
+  const message = startMessage ?? signInMessage;
   const errorId = useId();
 
   const openNameStep = () => {
