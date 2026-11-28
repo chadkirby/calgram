@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { useAll } from "jazz-tools/react";
+import { useCoalesced } from "@/hooks/useCoalesced";
 import {
   app,
   type MealEntry as StoredMeal,
@@ -63,6 +64,9 @@ interface AllMeals {
   load: () => void;
 }
 
+/** How often a burst of changes to a live list (every meal, every weigh-in) redraws the pages. */
+const LIST_INTERVAL_MS = 250;
+
 const AllMealsContext = createContext<AllMeals | null>(null);
 
 /**
@@ -71,7 +75,11 @@ const AllMealsContext = createContext<AllMeals | null>(null);
  */
 export function MealsProvider({ children }: { children: ReactNode }) {
   const [wanted, setWanted] = useState(false);
-  const { data } = useAll(wanted ? app.mealEntries : undefined);
+  const { data: live } = useAll(wanted ? app.mealEntries : undefined);
+  // A write updates this list once or twice, and every page under it redraws with the
+  // whole history, so thousands of writes in a row (an import) froze the page for
+  // minutes. Passing changes on a few times a second keeps a burst to a few redraws.
+  const data = useCoalesced(live, LIST_INTERVAL_MS);
   const meals = useMemo(() => data?.map(toMeal), [data]);
   const load = useCallback(() => setWanted(true), []);
   const value = useMemo(() => ({ meals, load }), [meals, load]);
@@ -119,6 +127,8 @@ export function useMealsIncludingDay(day: string): Meal[] | undefined {
 
 /** This account's weigh-ins, live. */
 export function useWeights(): Weight[] | undefined {
-  const { data } = useAll(app.weightEntries);
+  const { data: live } = useAll(app.weightEntries);
+  // Coalesced like the meal list, since an import writes every weigh-in in a row too.
+  const data = useCoalesced(live, LIST_INTERVAL_MS);
   return useMemo(() => data?.map(toWeight), [data]);
 }
