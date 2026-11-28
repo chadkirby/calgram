@@ -422,7 +422,7 @@ function DailyPageContent() {
                         <div
                           key={meal.id}
                           data-testid="meal-entry"
-                          className="flex items-center gap-3 p-3 border rounded-lg hover:bg-muted/30 transition-colors touch-manipulation"
+                          className="flex items-center gap-3 p-3 border border-border-strong rounded-lg hover:bg-muted/30 transition-colors touch-manipulation"
                         >
                           {/* Left side - Time (fixed width) */}
                           <div className="flex-shrink-0 text-xs sm:text-sm font-medium text-muted-foreground min-w-[60px]">

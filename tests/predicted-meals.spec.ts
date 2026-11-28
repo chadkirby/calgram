@@ -61,7 +61,7 @@ async function predictedSummary(page: Page) {
     rows.map(async (row) => {
       const text = (await row.getByRole("button").first().innerText()).replace(/\s+/g, " ");
       const [, time, food, weight] =
-        /^(\S+ [AP]M) Predicted (\w+) (\d+(?:\.\d+)?g)/.exec(text) ?? [];
+        /^(\S+ [AP]M) Predicted (?:Raw|Dry) food (\w+) (\d+(?:\.\d+)?g)/.exec(text) ?? [];
       return `${time} ${food} ${weight}`;
     }),
   );
