@@ -135,6 +135,25 @@ test("Sign in in the header opens a saved passkey's account from any page", asyn
   await expect(b.page.getByText("Welcome, Robin!")).toBeVisible();
 });
 
+test("a failed header Sign in shows why under Start, and keeps a redirect", async ({ browser }) => {
+  // An authenticator with no passkey on it: the prompt can't succeed.
+  const { page } = await openWithAuthenticator(browser);
+  const signIn = page
+    .getByRole("button", { name: "Sign in", exact: true })
+    .filter({ visible: true });
+  const reason = page.getByRole("alert");
+
+  await page.goto("/?redirect=%2Fweight");
+  await signIn.click();
+  await expect(reason).toContainText("passkey");
+  await expect(page).toHaveURL(/\/\?redirect=%2Fweight$/);
+
+  await page.goto("/about");
+  await signIn.click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(reason).toContainText("passkey");
+});
+
 test("saving a passkey from Settings hides the offer banner right away", async ({ browser }) => {
   const { page } = await openWithAuthenticator(browser);
   await startNewAccount(page, "Pat");

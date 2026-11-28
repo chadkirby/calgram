@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -36,14 +36,18 @@ export function LandingPage() {
   const [open, setOpen] = useState(false);
   const [firstName, setFirstName] = useState("");
   const [starting, setStarting] = useState(false);
-  const [startMessage, setStartMessage] = useState<string | null>(null);
+  // A Start error, with the sign-in count when it happened: a sign-in since replaces it.
+  const [startError, setStartError] = useState<{ text: string; attempts: number } | null>(null);
   const signIn = usePasskeySignIn();
+  // Leaving the welcome screen drops a sign-in error, as it does a Start error.
+  useEffect(() => clearPasskeySignInMessage, []);
   const busy = starting || signIn.busy;
+  const startMessage = startError?.attempts === signIn.attempts ? startError.text : null;
   const message = startMessage ?? signIn.message;
   const errorId = useId();
 
   const openNameStep = () => {
-    setStartMessage(null);
+    setStartError(null);
     clearPasskeySignInMessage();
     setOpen(true);
   };
@@ -51,7 +55,7 @@ export function LandingPage() {
   const handleContinue = async (event: React.FormEvent) => {
     event.preventDefault();
     setStarting(true);
-    setStartMessage(null);
+    setStartError(null);
     try {
       if (status === "signed-out") {
         // The signed-in tree takes over from here and leaves for ?redirect= or /daily.
@@ -61,7 +65,7 @@ export function LandingPage() {
       }
     } catch (error) {
       console.error("Starting failed:", error);
-      setStartMessage("Couldn't start. Please try again.");
+      setStartError({ text: "Couldn't start. Please try again.", attempts: signIn.attempts });
       setStarting(false);
     }
   };

@@ -10,9 +10,11 @@ import { signInWithPasskey } from "./account";
 export interface PasskeySignInState {
   busy: boolean;
   message: string | null;
+  /** How many sign-ins have started, so an older error elsewhere can tell it's stale. */
+  attempts: number;
 }
 
-let state: PasskeySignInState = { busy: false, message: null };
+let state: PasskeySignInState = { busy: false, message: null, attempts: 0 };
 const listeners = new Set<() => void>();
 
 function setState(next: Partial<PasskeySignInState>) {
@@ -37,7 +39,7 @@ export const clearPasskeySignInMessage = () => setState({ message: null });
  */
 export async function signInFromPasskey() {
   if (state.busy) return;
-  setState({ busy: true, message: null });
+  setState({ busy: true, message: null, attempts: state.attempts + 1 });
   const result = await signInWithPasskey();
   setState({ busy: false, message: result.kind === "error" ? result.message : null });
   if (result.kind === "classic") {
