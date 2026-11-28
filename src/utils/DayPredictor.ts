@@ -95,8 +95,11 @@ export function predictDay(
   const byDay = new Map<string, { food: string; meal: HistoryMeal; minutes: number }[]>();
   for (const meal of meals) {
     if (!(meal.weightInGrams > 0)) continue;
+    // A timestamp starts with its own day, so most of a long history is skipped unparsed.
+    const written = meal.timestamp.slice(0, 10);
+    if (written >= today || written < earliest) continue;
     const clock = wallClock(meal.timestamp);
-    if (!clock || clock.day >= today || clock.day < earliest) continue;
+    if (!clock) continue;
     const food = normalizeFoodName(meal.foodName);
     if (!food) continue;
     const entry = { food, meal, minutes: clock.minutes };

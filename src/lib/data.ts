@@ -102,6 +102,11 @@ export function useMeals(): Meal[] | undefined {
   return meals;
 }
 
+/** Whether the shared list of every meal has arrived, not just one day's meals. */
+export function useAllMealsLoaded(): boolean {
+  return useAllMeals().meals !== undefined;
+}
+
 /**
  * Meals that include every meal on `day` (YYYY-MM-DD), live, and maybe others: callers
  * filter by day. Until the shared list of every meal has loaded, this reads only that
