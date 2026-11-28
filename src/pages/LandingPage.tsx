@@ -10,9 +10,12 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useNetworkStatus } from "@/hooks/useNetworkStatus";
-import { nativeSetup, signInWithPasskey, startNewAccount, useAccount } from "@/lib/account";
-import { classicIdentityFromHandle } from "@/migration/classicIdentity";
-import { migrateFromPasskey } from "@/migration/migrate";
+import { nativeSetup, startNewAccount, useAccount } from "@/lib/account";
+import {
+  clearPasskeySignInMessage,
+  signInFromPasskey,
+  usePasskeySignIn,
+} from "@/lib/passkeySignIn";
 
 /** Shown while a signed-in account's setup status is being confirmed with the server. */
 export function AccountChecking() {
@@ -32,19 +35,25 @@ export function LandingPage() {
   // Name step: "Start" asks for a first name before creating anything.
   const [open, setOpen] = useState(false);
   const [firstName, setFirstName] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
+  const [starting, setStarting] = useState(false);
+  // A Start error, with the sign-in count when it happened: a sign-in since replaces it.
+  const [startError, setStartError] = useState<{ text: string; attempts: number } | null>(null);
+  const signIn = usePasskeySignIn();
+  const busy = starting || signIn.busy;
+  const startMessage = startError?.attempts === signIn.attempts ? startError.text : null;
+  const message = startMessage ?? signIn.message;
   const errorId = useId();
 
   const openNameStep = () => {
-    setMessage(null);
+    setStartError(null);
+    clearPasskeySignInMessage();
     setOpen(true);
   };
 
   const handleContinue = async (event: React.FormEvent) => {
     event.preventDefault();
-    setBusy(true);
-    setMessage(null);
+    setStarting(true);
+    setStartError(null);
     try {
       if (status === "signed-out") {
         // The signed-in tree takes over from here and leaves for ?redirect= or /daily.
@@ -54,22 +63,8 @@ export function LandingPage() {
       }
     } catch (error) {
       console.error("Starting failed:", error);
-      setMessage("Couldn't start. Please try again.");
-      setBusy(false);
-    }
-  };
-
-  const handleReturning = async () => {
-    setBusy(true);
-    setMessage(null);
-    const result = await signInWithPasskey();
-    if (result.kind === "error") setMessage(result.message);
-    setBusy(false);
-    if (result.kind === "classic") {
-      await migrateFromPasskey(classicIdentityFromHandle(result.handle)).catch((error: unknown) => {
-        console.error("Starting the migration failed:", error);
-        setMessage("Couldn't open your account. Please try again.");
-      });
+      setStartError({ text: "Couldn't start. Please try again.", attempts: signIn.attempts });
+      setStarting(false);
     }
   };
 
@@ -89,21 +84,22 @@ export function LandingPage() {
         <AccountChecking />
       ) : (
         <div className="flex flex-col items-center gap-3">
-          <div className="flex items-center gap-3 sm:gap-4">
-            <Button className="btn-touch px-5 sm:px-6" onClick={openNameStep} disabled={busy}>
-              Start
-            </Button>
-            {status === "signed-out" && (
+          <Button className="btn-touch px-5 sm:px-6" onClick={openNameStep} disabled={busy}>
+            Start
+          </Button>
+          {status === "signed-out" && (
+            <p className="text-sm text-muted-foreground">
+              Already have an account?{" "}
               <Button
-                className="btn-touch px-5 sm:px-6"
-                variant="outline"
-                onClick={handleReturning}
+                variant="link"
+                className="h-auto p-0 text-sm"
+                onClick={() => void signInFromPasskey()}
                 disabled={busy}
               >
-                I've used Sammygram before
+                Sign in with your passkey
               </Button>
-            )}
-          </div>
+            </p>
+          )}
           {/* While the name step is open, its error shows inside the dialog instead. */}
           {message && !open && (
             <p role="alert" className="max-w-md text-sm text-muted-foreground">
