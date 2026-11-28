@@ -1,6 +1,7 @@
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Combobox } from "@/components/ui/combobox";
+import { PickerSheet } from "@/components/ui/picker-sheet";
 import { DatePicker } from "@/components/ui/date-picker";
 import {
   TimePicker,
@@ -23,7 +24,7 @@ import { useAccount } from "@/lib/account";
 import { toMeal, useMeals, type Meal } from "@/lib/data";
 import { CalorieCalculator } from "../utils/CalorieCalculator";
 import { CalorieUnitConverter } from "../utils/CalorieUnitConverter";
-import { deriveFoodIntelligence } from "../utils/foodIntelligence";
+import { deriveFoodIntelligence, rankByRecentUse } from "../utils/foodIntelligence";
 import { UnitPreferenceManager } from "../utils/UnitPreferenceManager";
 import { WeightConverter } from "../utils/WeightConverter";
 import { Sparkles } from "lucide-react";
@@ -172,6 +173,24 @@ export function MealEntryForm({
   );
   const recentFoods = foodIntelligence?.recentFoods ?? [];
   const recentCategories = foodIntelligence?.recentCategories ?? [];
+  const allFoods = React.useMemo(
+    () => Object.keys(foodIntelligence?.foodData ?? {}),
+    [foodIntelligence],
+  );
+  const allCategories = React.useMemo(
+    () => [...new Set((mealEntries ?? []).map((meal) => meal.foodCategory))],
+    [mealEntries],
+  );
+  const isPhone = useIsPhone();
+  // Phone sheets list what was used most in the last 30 days first.
+  const frequentFoods = React.useMemo(
+    () => (mealEntries ? rankByRecentUse(mealEntries, "foodName") : []),
+    [mealEntries],
+  );
+  const frequentCategories = React.useMemo(
+    () => (mealEntries ? rankByRecentUse(mealEntries, "foodCategory") : []),
+    [mealEntries],
+  );
 
   // Prefill for create mode using FoodPredictor; never overwrite after user types.
   // Runs during render on mount and whenever mode, the meal entries list or food intelligence
@@ -518,19 +537,42 @@ export function MealEntryForm({
             <span className={rowLabel} aria-hidden="true">
               Food
             </span>
-            <Combobox
-              value={formData.foodName}
-              onValueChange={(value) => {
-                handleFoodSelection(value);
-                // If the user types/changes the food name manually, clear prefill hint
-                setPrefilled(null);
-                validateField("foodName", value);
-              }}
-              options={recentFoods}
-              placeholder="Choose a food"
-              emptyText="No recent foods found."
-              className={cn(rowControl, !formData.foodName && "font-normal text-muted-foreground")}
-            />
+            {isPhone ? (
+              <PickerSheet
+                value={formData.foodName}
+                onValueChange={(value) => {
+                  handleFoodSelection(value);
+                  setPrefilled(null);
+                  validateField("foodName", value);
+                }}
+                recentOptions={frequentFoods}
+                allOptions={allFoods}
+                title="Food"
+                noun="food"
+                placeholder="Choose a food"
+                className={cn(
+                  rowControl,
+                  !formData.foodName && "font-normal text-muted-foreground",
+                )}
+              />
+            ) : (
+              <Combobox
+                value={formData.foodName}
+                onValueChange={(value) => {
+                  handleFoodSelection(value);
+                  // If the user types/changes the food name manually, clear prefill hint
+                  setPrefilled(null);
+                  validateField("foodName", value);
+                }}
+                options={recentFoods}
+                placeholder="Choose a food"
+                emptyText="No recent foods found."
+                className={cn(
+                  rowControl,
+                  !formData.foodName && "font-normal text-muted-foreground",
+                )}
+              />
+            )}
             {prefilled?.foodName && (
               <Sparkles className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
             )}
@@ -544,23 +586,44 @@ export function MealEntryForm({
             <span className={rowLabel} aria-hidden="true">
               Category
             </span>
-            <Combobox
-              value={formData.foodCategory}
-              onValueChange={(value) => {
-                setFormData((prev) => ({ ...prev, foodCategory: value }));
-                // If user changes category manually, also clear prefill hint
-                setPrefilled(null);
-                validateField("foodCategory", value);
-              }}
-              options={recentCategories}
-              placeholder="Choose a category"
-              emptyText="No recent categories found."
-              className={cn(
-                rowControl,
-                !formData.foodCategory && "font-normal text-muted-foreground",
-                errors.foodCategory && "text-destructive",
-              )}
-            />
+            {isPhone ? (
+              <PickerSheet
+                value={formData.foodCategory}
+                onValueChange={(value) => {
+                  setFormData((prev) => ({ ...prev, foodCategory: value }));
+                  setPrefilled(null);
+                  validateField("foodCategory", value);
+                }}
+                recentOptions={frequentCategories}
+                allOptions={allCategories}
+                title="Category"
+                noun="category"
+                placeholder="Choose a category"
+                className={cn(
+                  rowControl,
+                  !formData.foodCategory && "font-normal text-muted-foreground",
+                  errors.foodCategory && "text-destructive",
+                )}
+              />
+            ) : (
+              <Combobox
+                value={formData.foodCategory}
+                onValueChange={(value) => {
+                  setFormData((prev) => ({ ...prev, foodCategory: value }));
+                  // If user changes category manually, also clear prefill hint
+                  setPrefilled(null);
+                  validateField("foodCategory", value);
+                }}
+                options={recentCategories}
+                placeholder="Choose a category"
+                emptyText="No recent categories found."
+                className={cn(
+                  rowControl,
+                  !formData.foodCategory && "font-normal text-muted-foreground",
+                  errors.foodCategory && "text-destructive",
+                )}
+              />
+            )}
           </fieldset>
           {errors.foodCategory && (
             <p className="px-4 py-2 text-sm text-destructive">{errors.foodCategory}</p>
@@ -737,3 +800,20 @@ export const mealSheetClassName = cn(
   "max-sm:data-[state=open]:zoom-in-100 max-sm:data-[state=closed]:zoom-out-100",
   "max-sm:data-[state=open]:slide-in-from-bottom max-sm:data-[state=closed]:slide-out-to-bottom max-sm:duration-300",
 );
+
+/** Below Tailwind's sm breakpoint, pickers open as bottom sheets. */
+const PHONE_QUERY = "(max-width: 639px)";
+
+function subscribeToPhoneQuery(onChange: () => void) {
+  const query = window.matchMedia(PHONE_QUERY);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+}
+
+function useIsPhone() {
+  return React.useSyncExternalStore(
+    subscribeToPhoneQuery,
+    () => window.matchMedia(PHONE_QUERY).matches,
+    () => false,
+  );
+}

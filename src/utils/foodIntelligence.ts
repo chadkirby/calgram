@@ -65,3 +65,32 @@ export function deriveFoodIntelligence(meals: readonly FoodMeal[]): FoodIntellig
     foodData: Object.fromEntries(foodData),
   };
 }
+
+/**
+ * Names used in the last `days` days, most-used first (ties go to the one used
+ * more recently). Older names aren't included.
+ */
+export function rankByRecentUse(
+  meals: readonly FoodMeal[],
+  key: "foodName" | "foodCategory",
+  now: DateTime = DateTime.now(),
+  days = 30,
+): string[] {
+  const cutoff = now.minus({ days }).toMillis();
+  const stats = new Map<string, { count: number; latest: number }>();
+  for (const meal of meals) {
+    const ms = DateTime.fromISO(meal.timestamp).toMillis();
+    if (ms < cutoff) continue;
+    const name = meal[key];
+    const s = stats.get(name);
+    if (s) {
+      s.count += 1;
+      s.latest = Math.max(s.latest, ms);
+    } else {
+      stats.set(name, { count: 1, latest: ms });
+    }
+  }
+  return [...stats]
+    .toSorted(([, a], [, b]) => b.count - a.count || b.latest - a.latest)
+    .map(([name]) => name);
+}

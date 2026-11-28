@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { deriveFoodIntelligence } from "../foodIntelligence";
+import { DateTime } from "luxon";
+import { deriveFoodIntelligence, rankByRecentUse } from "../foodIntelligence";
 import type { MealRow } from "../../schema";
 
 const meal = (foodName: string, timestamp: string, overrides: Partial<MealRow> = {}): MealRow => ({
@@ -113,5 +114,47 @@ describe("deriveFoodIntelligence", () => {
     expect(new Map(Object.entries(result.foodData)).get("constructor")?.usageCount).toBe(1);
     expect(Object.hasOwn(result.foodData, "__proto__")).toBe(true);
     expect(result.recentFoods).toEqual(["__proto__", "constructor"]);
+  });
+});
+
+describe("rankByRecentUse", () => {
+  const now = DateTime.fromISO("2026-11-28T12:00:00.000-08:00");
+
+  it("drops names last used more than 30 days ago", () => {
+    const meals = [
+      meal("Kibble", "2026-11-27T08:00:00.000-08:00"),
+      meal("Old treat", "2026-10-28T11:59:00.000-07:00"),
+    ];
+    expect(rankByRecentUse(meals, "foodName", now)).toEqual(["Kibble"]);
+  });
+
+  it("puts the most-used first, even over a more recent single use", () => {
+    const meals = [
+      meal("Kibble", "2026-11-20T08:00:00.000-08:00"),
+      meal("Kibble", "2026-11-21T08:00:00.000-08:00"),
+      meal("Cheese", "2026-11-28T08:00:00.000-08:00"),
+    ];
+    expect(rankByRecentUse(meals, "foodName", now)).toEqual(["Kibble", "Cheese"]);
+  });
+
+  it("breaks a tie in use count by the latest use", () => {
+    const meals = [
+      meal("Kibble", "2026-11-20T08:00:00.000-08:00"),
+      meal("Cheese", "2026-11-25T08:00:00.000-08:00"),
+    ];
+    expect(rankByRecentUse(meals, "foodName", now)).toEqual(["Cheese", "Kibble"]);
+  });
+
+  it("ranks categories the same way", () => {
+    const meals = [
+      meal("Kibble", "2026-11-20T08:00:00.000-08:00", { foodCategory: "dry dog food" }),
+      meal("Kibble", "2026-11-21T08:00:00.000-08:00", { foodCategory: "dry dog food" }),
+      meal("Cheese", "2026-11-28T08:00:00.000-08:00", { foodCategory: "treats" }),
+    ];
+    expect(rankByRecentUse(meals, "foodCategory", now)).toEqual(["dry dog food", "treats"]);
+  });
+
+  it("returns nothing for no meals", () => {
+    expect(rankByRecentUse([], "foodName", now)).toEqual([]);
   });
 });
