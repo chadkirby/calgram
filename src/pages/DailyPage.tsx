@@ -37,6 +37,7 @@ import { UnitPreferenceManager } from "../utils/UnitPreferenceManager";
 import { app } from "../../jazz/jazz.generated";
 import { useAccount } from "@/lib/account";
 import { useMealsIncludingDay, type Meal } from "@/lib/data";
+import { useOnReturnAfterAway } from "@/hooks/useOnReturnAfterAway";
 
 /**
  * Meals in time order (KTD10): by the instant each verbatim timestamp parses to.
@@ -74,6 +75,12 @@ function DailyPageContent() {
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [isAddMealDialogOpen, setIsAddMealDialogOpen] = useState(false);
   const datePickerInputRef = useRef<HTMLInputElement>(null);
+
+  // Opening the app again later shows today, so new meals don't land on an old day.
+  useOnReturnAfterAway(() => {
+    setSelectedDate(CalorieCalculator.getTodayAtMidnight());
+    setShowDatePicker(false);
+  });
 
   // Focus the date input when the picker opens
   useEffect(() => {
