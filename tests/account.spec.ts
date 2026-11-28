@@ -94,7 +94,7 @@ test("a passkey saved on one device restores the account and its rows on another
     credential: credentials[0],
   });
   await b.page.goto("/");
-  await b.page.getByRole("button", { name: "I've used Sammygram before" }).click();
+  await b.page.getByRole("button", { name: "Sign in with your passkey" }).click();
 
   await expect(b.page).toHaveURL(/\/daily$/, { timeout: 30_000 });
   await expect(mealNames(b.page)).toHaveText(["Oatmeal"], { timeout: 30_000 });
@@ -105,6 +105,60 @@ test("a passkey saved on one device restores the account and its rows on another
   await a.page.getByTitle("Log out").filter({ visible: true }).click();
   await expect(a.page.getByRole("button", { name: "Start", exact: true })).toBeVisible();
   await expect(a.page.getByRole("alertdialog")).toHaveCount(0);
+});
+
+test("Sign in in the header opens a saved passkey's account from any page", async ({ browser }) => {
+  const a = await openWithAuthenticator(browser);
+  await startNewAccount(a.page, "Robin");
+  await addMeal(a.page, { food: "Kibble", category: "Dry food", caloriesPerUnit: 1 });
+  await a.page.getByTitle("Application settings").filter({ visible: true }).click();
+  const settings = a.page.getByRole("dialog", { name: "Settings" });
+  await settings.getByRole("button", { name: "Save a passkey" }).click();
+  await expect(settings.getByText("Passkey saved")).toBeVisible();
+  const { credentials } = await a.cdp.send("WebAuthn.getCredentials", {
+    authenticatorId: a.authenticatorId,
+  });
+
+  const b = await openWithAuthenticator(browser);
+  await b.cdp.send("WebAuthn.addCredential", {
+    authenticatorId: b.authenticatorId,
+    credential: credentials[0],
+  });
+  await b.page.goto("/about");
+  await b.page
+    .getByRole("button", { name: "Sign in", exact: true })
+    .filter({ visible: true })
+    .click();
+
+  await expect(b.page).toHaveURL(/\/daily$/, { timeout: 30_000 });
+  await expect(mealNames(b.page)).toHaveText(["Kibble"], { timeout: 30_000 });
+  await expect(b.page.getByText("Welcome, Robin!")).toBeVisible();
+});
+
+test("a failed header Sign in shows why under Start, and keeps a redirect", async ({ browser }) => {
+  // An authenticator with no passkey on it: the prompt can't succeed.
+  const { page } = await openWithAuthenticator(browser);
+  const signIn = page
+    .getByRole("button", { name: "Sign in", exact: true })
+    .filter({ visible: true });
+  const reason = page.getByRole("alert");
+
+  await page.goto("/?redirect=%2Fweight");
+  await signIn.click();
+  await expect(reason).toContainText("passkey");
+  await expect(page).toHaveURL(/\/\?redirect=%2Fweight$/);
+
+  await page.goto("/about");
+  await signIn.click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(reason).toContainText("passkey");
+
+  // The error belongs to that attempt: leaving and coming back doesn't show it again.
+  await page.getByRole("link", { name: "Read Sammy’s story" }).click();
+  await expect(page).toHaveURL(/\/about$/);
+  await page.goBack();
+  await expect(page.getByRole("button", { name: "Start", exact: true })).toBeVisible();
+  await expect(reason).toHaveCount(0);
 });
 
 test("saving a passkey from Settings hides the offer banner right away", async ({ browser }) => {
@@ -137,7 +191,7 @@ test("a signed-in account the server confirms has no setup status gets the name 
 
   await page.goto("/");
   await expect(page.getByRole("button", { name: "Start", exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "I've used Sammygram before" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Sign in with your passkey" })).toHaveCount(0);
   await expect(page).toHaveURL(/\/$/);
   expect(await page.evaluate(() => localStorage.getItem("sammygram-account-ready"))).toBeNull();
   await page.getByRole("button", { name: "Start", exact: true }).click();
