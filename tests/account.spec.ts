@@ -107,6 +107,34 @@ test("a passkey saved on one device restores the account and its rows on another
   await expect(a.page.getByRole("alertdialog")).toHaveCount(0);
 });
 
+test("Sign in in the header opens a saved passkey's account from any page", async ({ browser }) => {
+  const a = await openWithAuthenticator(browser);
+  await startNewAccount(a.page, "Robin");
+  await addMeal(a.page, { food: "Kibble", category: "Dry food", caloriesPerUnit: 1 });
+  await a.page.getByTitle("Application settings").filter({ visible: true }).click();
+  const settings = a.page.getByRole("dialog", { name: "Settings" });
+  await settings.getByRole("button", { name: "Save a passkey" }).click();
+  await expect(settings.getByText("Passkey saved")).toBeVisible();
+  const { credentials } = await a.cdp.send("WebAuthn.getCredentials", {
+    authenticatorId: a.authenticatorId,
+  });
+
+  const b = await openWithAuthenticator(browser);
+  await b.cdp.send("WebAuthn.addCredential", {
+    authenticatorId: b.authenticatorId,
+    credential: credentials[0],
+  });
+  await b.page.goto("/about");
+  await b.page
+    .getByRole("button", { name: "Sign in", exact: true })
+    .filter({ visible: true })
+    .click();
+
+  await expect(b.page).toHaveURL(/\/daily$/, { timeout: 30_000 });
+  await expect(mealNames(b.page)).toHaveText(["Kibble"], { timeout: 30_000 });
+  await expect(b.page.getByText("Welcome, Robin!")).toBeVisible();
+});
+
 test("saving a passkey from Settings hides the offer banner right away", async ({ browser }) => {
   const { page } = await openWithAuthenticator(browser);
   await startNewAccount(page, "Pat");

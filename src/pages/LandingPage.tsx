@@ -10,9 +10,12 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useNetworkStatus } from "@/hooks/useNetworkStatus";
-import { nativeSetup, signInWithPasskey, startNewAccount, useAccount } from "@/lib/account";
-import { classicIdentityFromHandle } from "@/migration/classicIdentity";
-import { migrateFromPasskey } from "@/migration/migrate";
+import { nativeSetup, startNewAccount, useAccount } from "@/lib/account";
+import {
+  clearPasskeySignInMessage,
+  signInFromPasskey,
+  usePasskeySignIn,
+} from "@/lib/passkeySignIn";
 
 /** Shown while a signed-in account's setup status is being confirmed with the server. */
 export function AccountChecking() {
@@ -32,19 +35,23 @@ export function LandingPage() {
   // Name step: "Start" asks for a first name before creating anything.
   const [open, setOpen] = useState(false);
   const [firstName, setFirstName] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
+  const [starting, setStarting] = useState(false);
+  const [startMessage, setStartMessage] = useState<string | null>(null);
+  const signIn = usePasskeySignIn();
+  const busy = starting || signIn.busy;
+  const message = startMessage ?? signIn.message;
   const errorId = useId();
 
   const openNameStep = () => {
-    setMessage(null);
+    setStartMessage(null);
+    clearPasskeySignInMessage();
     setOpen(true);
   };
 
   const handleContinue = async (event: React.FormEvent) => {
     event.preventDefault();
-    setBusy(true);
-    setMessage(null);
+    setStarting(true);
+    setStartMessage(null);
     try {
       if (status === "signed-out") {
         // The signed-in tree takes over from here and leaves for ?redirect= or /daily.
@@ -54,22 +61,8 @@ export function LandingPage() {
       }
     } catch (error) {
       console.error("Starting failed:", error);
-      setMessage("Couldn't start. Please try again.");
-      setBusy(false);
-    }
-  };
-
-  const handleReturning = async () => {
-    setBusy(true);
-    setMessage(null);
-    const result = await signInWithPasskey();
-    if (result.kind === "error") setMessage(result.message);
-    setBusy(false);
-    if (result.kind === "classic") {
-      await migrateFromPasskey(classicIdentityFromHandle(result.handle)).catch((error: unknown) => {
-        console.error("Starting the migration failed:", error);
-        setMessage("Couldn't open your account. Please try again.");
-      });
+      setStartMessage("Couldn't start. Please try again.");
+      setStarting(false);
     }
   };
 
@@ -98,7 +91,7 @@ export function LandingPage() {
               <Button
                 variant="link"
                 className="h-auto p-0 text-sm"
-                onClick={handleReturning}
+                onClick={() => void signInFromPasskey()}
                 disabled={busy}
               >
                 Sign in with your passkey

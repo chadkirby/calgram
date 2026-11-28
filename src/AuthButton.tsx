@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -12,6 +12,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { signOut, useAccount, useSavePasskey } from "@/lib/account";
 import { hasSavedPasskey } from "@/lib/passkey";
+import { signInFromPasskey, usePasskeySignIn } from "@/lib/passkeySignIn";
 
 const buttonClass =
   "bg-stone-100 py-1 px-2 sm:py-1.5 sm:px-3 text-xs sm:text-sm rounded-md touch-manipulation";
@@ -19,9 +20,11 @@ const buttonClass =
 export function AuthButton() {
   const { status, accountId, profile } = useAccount();
   const navigate = useNavigate();
+  const location = useLocation();
   const { save, state: saveState } = useSavePasskey();
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const signIn = usePasskeySignIn();
 
   async function logOut() {
     setError(null);
@@ -51,8 +54,21 @@ export function AuthButton() {
     if (await save()) await logOut();
   }
 
-  // Signed out, the welcome screen is where you start or sign in; nothing goes here.
-  if (status === "signed-out") return null;
+  if (status === "signed-out") {
+    // To the welcome screen, where any error shows, with the prompt in the same click.
+    return (
+      <button
+        className={buttonClass}
+        disabled={signIn.busy}
+        onClick={() => {
+          if (location.pathname !== "/") navigate("/");
+          void signInFromPasskey();
+        }}
+      >
+        Sign in
+      </button>
+    );
+  }
 
   return (
     <>
