@@ -13,6 +13,15 @@ export default defineConfig({
   resolve: {
     alias: [
       { find: "@", replacement: fileURLToPath(new URL("./src", import.meta.url)) },
+      // Jazz's challenge signer, which it doesn't export: src/lib/connector.ts needs it
+      // until garden-co/jazz#5500 (see worker/connector/account.ts). A jazz-tools bump
+      // that moves the file fails the build here.
+      {
+        find: "jazz-tools-internal/identity",
+        replacement: fileURLToPath(
+          new URL("./local-first-auth/identity.js", import.meta.resolve("jazz-tools")),
+        ),
+      },
       // Drop jazz-tools' bundled Inspector UI from the Worker (see the stub).
       {
         find: /^\.\/inspector-ui-files\.js$/,

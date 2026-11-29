@@ -5,6 +5,7 @@ import { DailyPage } from "./pages/DailyPage";
 import { TrendPage } from "./pages/TrendPage";
 import { LandingPage } from "./pages/LandingPage";
 import { AboutPage } from "./pages/AboutPage";
+import { ConnectPage } from "./pages/ConnectPage";
 import { useAccount } from "./lib/account";
 import { MealsProvider } from "./lib/data";
 import { AccountChecking } from "./pages/LandingPage";
@@ -60,6 +61,8 @@ export const router = createBrowserRouter([
           { path: "weight", element: <WeightPage /> },
           { path: "daily", element: <DailyPage /> },
           { path: "trends", element: <TrendPage /> },
+          // The MCP connector's consent page (worker/connector).
+          { path: "connect", element: <ConnectPage /> },
         ],
       },
     ],

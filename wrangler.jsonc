@@ -7,7 +7,9 @@
   "name": "calgram",
   "main": "worker/index.ts",
   "compatibility_date": "2026-11-17",
-  "compatibility_flags": ["nodejs_compat"],
+  // global_fetch_strictly_public: the connector fetches an AI app's published identity
+  // (a URL the app names), and this keeps such a fetch on the public internet.
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "assets": {
     "not_found_handling": "single-page-application",
   },
@@ -22,6 +24,9 @@
     ],
   },
   "migrations": [{ "tag": "jazz-v1", "new_sqlite_classes": ["JazzCore", "JazzBackend"] }],
+  // The MCP connector's OAuth clients, grants and tokens (worker/connector). No id:
+  // wrangler creates the namespace on the first deploy.
+  "kv_namespaces": [{ "binding": "OAUTH_KV" }],
   // Worker Previews get their own Durable Object storage. Bindings read from
   // env must be declared here too.
   "previews": {
@@ -31,6 +36,7 @@
         { "name": "JAZZ_BACKEND", "class_name": "JazzBackend" },
       ],
     },
+    "kv_namespaces": [{ "binding": "OAUTH_KV" }],
   },
   /**
    * Smart Placement
