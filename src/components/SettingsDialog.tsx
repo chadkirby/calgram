@@ -132,7 +132,7 @@ export function SettingsDialog() {
           </Card>
 
           {/* Mounted only while Settings is open, so the list is asked for then. */}
-          {open && <ConnectorCard />}
+          {open && <ConnectorCard onNavigate={() => setOpen(false)} />}
 
           {/* Data Card */}
           <DataCard />

@@ -5,6 +5,7 @@ import { DailyPage } from "./pages/DailyPage";
 import { TrendPage } from "./pages/TrendPage";
 import { LandingPage } from "./pages/LandingPage";
 import { AboutPage } from "./pages/AboutPage";
+import { ChangesPage } from "./pages/ChangesPage";
 import { ConnectPage } from "./pages/ConnectPage";
 import { useAccount } from "./lib/account";
 import { MealsProvider } from "./lib/data";
@@ -63,6 +64,8 @@ export const router = createBrowserRouter([
           { path: "trends", element: <TrendPage /> },
           // The MCP connector's consent page (worker/connector).
           { path: "connect", element: <ConnectPage /> },
+          // What connected apps changed, with Undo.
+          { path: "changes", element: <ChangesPage /> },
         ],
       },
     ],

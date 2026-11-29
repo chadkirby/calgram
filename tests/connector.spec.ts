@@ -360,7 +360,7 @@ test("an app's changes are logged, and it or the user can undo them", async ({ p
   // Another connected app can't undo it.
   expect((await other.call("undo_last_change")).error).toContain("no change of yours");
   expect(await agent.call("undo_last_change")).toMatchObject({
-    undone: "Logged Oatmeal",
+    undone: expect.stringMatching(/^Logged Oatmeal, 50 g, on \w+ \d+, \d{4}$/),
     rowsRestored: 1,
     rowsSkippedBecauseChangedSince: 0,
   });
@@ -369,22 +369,29 @@ test("an app's changes are logged, and it or the user can undo them", async ({ p
   // A change, then the undo before it: each call walks one change further back.
   await agent.call("update_meal", { id: oatmeal.id, weight: 100, notes: "seconds" });
   expect((await meals())[0]).toMatchObject({ weight: 100, calories: 380, notes: "seconds" });
-  expect((await agent.call("undo_last_change")).undone).toBe("Changed Oatmeal");
+  // The summary says which day and what changed.
+  expect((await agent.call("undo_last_change")).undone).toMatch(
+    /^Changed Oatmeal on \w+ \d+, \d{4}: 80 g → 100 g, notes$/,
+  );
   expect(await meals()).toEqual([oatmeal]);
   expect((await agent.call("undo_last_change")).error).toContain("no change of yours");
 
-  // The app deletes a meal; the user brings it back from Settings.
+  // The app deletes a meal; the user brings it back from the changes page, which
+  // Settings links to.
   expect((await agent.call("delete_meal", { id: oatmeal.id })).deleted.id).toBe(oatmeal.id);
   expect(await meals()).toEqual([]);
   await page.goto("/daily");
   await expect(page.getByText("Oatmeal")).toHaveCount(0);
   await page.getByTitle("Application settings").filter({ visible: true }).click();
   const settings = page.getByRole("dialog", { name: "Settings" });
-  const deleted = settings.getByRole("listitem").filter({ hasText: "Deleted Oatmeal" });
+  await settings.getByRole("link", { name: "See what connected apps have changed" }).click();
+  await expect(page).toHaveURL(/\/changes$/);
+  await expect(settings).toBeHidden();
+  const deleted = page.getByRole("listitem").filter({ hasText: "Deleted Oatmeal, 80 g, on" });
   await expect(deleted).toContainText("Meal Bot");
   await deleted.getByRole("button", { name: "Undo" }).click();
   await expect(deleted).toContainText("Undone");
-  await page.keyboard.press("Escape");
+  await page.goto("/daily");
   await expect(page.getByText("Oatmeal").first()).toBeVisible();
   // Back with the same id and values, and no longer the app's to undo.
   await expect.poll(meals).toEqual([oatmeal]);
@@ -399,13 +406,18 @@ test("an app's changes are logged, and it or the user can undo them", async ({ p
   });
   expect((await agent.call("list_weigh_ins")).weighIns).toHaveLength(1);
 
-  // In Settings, changes can be undone in any order. One that can't be yet (a later
+  // On the changes page, changes can be undone in any order. One that can't be yet (a later
   // change sits on top of it) stays in the list, and works once that one is undone.
   await agent.call("update_meal", { id: oatmeal.id, notes: "first" });
   await agent.call("update_meal", { id: oatmeal.id, notes: "second" });
+  // This time by the header's link, which is there now that an app has changed something.
   await page.goto("/daily");
-  await page.getByTitle("Application settings").filter({ visible: true }).click();
-  const changed = settings.getByRole("listitem").filter({ hasText: "Changed Oatmeal" });
+  await page
+    .getByRole("link", { name: "Changes by connected apps" })
+    .filter({ visible: true })
+    .click();
+  await expect(page).toHaveURL(/\/changes$/);
+  const changed = page.getByRole("listitem").filter({ hasText: /Changed Oatmeal on .*: notes/ });
   const [newer, older] = [changed.nth(0), changed.nth(1)];
   await older.getByRole("button", { name: "Undo" }).click();
   await expect(older).toContainText("Nothing to undo");

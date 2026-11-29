@@ -283,7 +283,8 @@ export async function addMeal(db: Db, input: MealInput, who: Who) {
     ...measuredMealFields(measure),
     notes: input.notes === undefined ? "" : notesText(input.notes),
   };
-  const row = await commit(db, who, `Logged ${foodName}`, (tx) => {
+  const summary = `Logged ${foodName}, ${amountText(measure.weight, measure.weightUnit)}, on ${dayText(timestamp)}`;
+  const row = await commit(db, who, summary, (tx) => {
     const value = tx.insert(app.mealEntries, fields);
     return {
       value,
@@ -348,7 +349,9 @@ export async function updateMeal(db: Db, change: MealChange, who: Who) {
     ),
   };
   if (Object.keys(fields).length === 0) throw new ToolError("Give at least one field to change.");
-  await commit(db, who, `Changed ${existing.foodName}`, (tx) => {
+  const before = mealView(existing);
+  const summary = `Changed ${before.foodName} on ${dayText(existing.timestamp)}: ${mealDifferences(before, mealView({ ...existing, ...fields }))}`;
+  await commit(db, who, summary, (tx) => {
     tx.update(app.mealEntries, existing.id, fields);
     return {
       value: undefined,
@@ -413,7 +416,8 @@ export async function addWeighIn(db: Db, input: WeighInInput, who: Who) {
     unit: input.unit ?? profile?.bodyWeightUnit ?? "lbs",
     notes: input.notes === undefined ? "" : notesText(input.notes),
   };
-  const row = await commit(db, who, `Logged a weigh-in for ${fields.timestamp}`, (tx) => {
+  const summary = `Logged a weigh-in for ${dayText(fields.timestamp)}: ${fields.weightValue} ${fields.unit}`;
+  const row = await commit(db, who, summary, (tx) => {
     const value = tx.insert(app.weightEntries, fields);
     return {
       value,
@@ -439,8 +443,10 @@ export async function updateWeighIn(
     ...(change.notes === undefined ? {} : { notes: notesText(change.notes) }),
   };
   if (Object.keys(fields).length === 0) throw new ToolError("Give at least one field to change.");
-  const date = weighInView(existing).date;
-  await commit(db, who, `Changed the weigh-in for ${date}`, (tx) => {
+  const before = weighInView(existing);
+  const after = weighInView({ ...existing, ...fields });
+  const summary = `Changed the weigh-in for ${dayText(before.date)}: ${weighInDifferences(before, after)}`;
+  await commit(db, who, summary, (tx) => {
     tx.update(app.weightEntries, existing.id, fields);
     return {
       value: undefined,
@@ -462,27 +468,34 @@ export async function deleteWeighIn(db: Db, args: { id: string }, who: Who) {
   const existing = await db.one(app.weightEntries.where({ id: args.id }));
   if (!existing) throw new ToolError(`No weigh-in has the id ${args.id}.`);
   const view = weighInView(existing);
-  await commit(db, who, `Deleted the weigh-in for ${view.date}`, (tx) => {
-    tx.delete(app.weightEntries, existing.id);
-    return {
-      value: undefined,
-      steps: [
-        {
-          kind: "delete",
-          table: "weightEntries",
-          ids: [existing.id],
-          before: weighInColumns(existing),
-        },
-      ],
-    };
-  });
+  await commit(
+    db,
+    who,
+    `Deleted the weigh-in for ${dayText(view.date)} (${view.weight} ${view.unit})`,
+    (tx) => {
+      tx.delete(app.weightEntries, existing.id);
+      return {
+        value: undefined,
+        steps: [
+          {
+            kind: "delete",
+            table: "weightEntries",
+            ids: [existing.id],
+            before: weighInColumns(existing),
+          },
+        ],
+      };
+    },
+  );
   return { deleted: view };
 }
 
 export async function deleteMeal(db: Db, args: { id: string }, who: Who) {
   const existing = await db.one(app.mealEntries.where({ id: args.id }));
   if (!existing) throw new ToolError(`No meal has the id ${args.id}.`);
-  await commit(db, who, `Deleted ${existing.foodName}`, (tx) => {
+  const gone = mealView(existing);
+  const summary = `Deleted ${gone.foodName}, ${amountText(gone.weight, gone.weightUnit)}, on ${dayText(existing.timestamp)}`;
+  await commit(db, who, summary, (tx) => {
     tx.delete(app.mealEntries, existing.id);
     return {
       value: undefined,
@@ -495,7 +508,62 @@ export async function deleteMeal(db: Db, args: { id: string }, who: Who) {
 }
 
 // ---------------------------------------------------------------------------
-// The change log: what a row held, for undoing
+// The change log: a line saying what happened, and what a row held, for undoing
+
+/** A day as the list of changes shows it: "Mar 24, 2026". */
+const dayText = (timestamp: string) =>
+  DateTime.fromISO(CalorieCalculator.getDateOnlyFromIso(timestamp), { zone: "utc" }).toFormat(
+    "LLL d, yyyy",
+  );
+
+const amountText = (weight: number, unit: string) => `${weight} ${unit}`;
+
+/** What differs between two forms of a meal, for a change's summary: "3.6 → 1.5 cal/g, notes". */
+function mealDifferences(before: MealView, after: MealView): string {
+  const parts: string[] = [];
+  if (before.foodName !== after.foodName) parts.push(`renamed to ${after.foodName}`);
+  if (before.foodCategory !== after.foodCategory) {
+    parts.push(`category ${before.foodCategory} → ${after.foodCategory}`);
+  }
+  if (before.weight !== after.weight || before.weightUnit !== after.weightUnit) {
+    parts.push(
+      `${amountText(before.weight, before.weightUnit)} → ${amountText(after.weight, after.weightUnit)}`,
+    );
+  }
+  if (
+    before.caloriesPerUnit !== after.caloriesPerUnit ||
+    before.calorieUnit !== after.calorieUnit
+  ) {
+    parts.push(
+      `${before.caloriesPerUnit} cal/${before.calorieUnit} → ${after.caloriesPerUnit} cal/${after.calorieUnit}`,
+    );
+  }
+  if (before.thrownOut !== after.thrownOut) {
+    parts.push(after.thrownOut ? "marked thrown out" : "marked eaten");
+  }
+  if (before.timestamp !== after.timestamp) {
+    parts.push(
+      before.day === after.day
+        ? `time ${timeText(before.timestamp)} → ${timeText(after.timestamp)}`
+        : `moved to ${dayText(after.timestamp)}`,
+    );
+  }
+  if (before.notes !== after.notes) parts.push("notes");
+  return parts.join(", ") || "no visible difference";
+}
+
+const timeText = (timestamp: string) =>
+  DateTime.fromISO(timestamp, { setZone: true }).toFormat("h:mm a");
+
+function weighInDifferences(before: WeighInView, after: WeighInView): string {
+  const parts: string[] = [];
+  if (before.weight !== after.weight || before.unit !== after.unit) {
+    parts.push(`${before.weight} ${before.unit} → ${after.weight} ${after.unit}`);
+  }
+  if (before.date !== after.date) parts.push(`moved to ${dayText(after.date)}`);
+  if (before.notes !== after.notes) parts.push("notes");
+  return parts.join(", ") || "no visible difference";
+}
 
 type Columns = Record<string, string | number | null>;
 

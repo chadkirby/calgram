@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { Outlet, useNavigate, useLocation } from "react-router-dom";
 import { AuthButton } from "../AuthButton";
+import { ChangesLink } from "./ChangesLink";
 import { SettingsDialog } from "./SettingsDialog";
 import { PasskeyOffer } from "./PasskeyOffer";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -81,6 +82,7 @@ export function Layout() {
                 <OpeningControls />
               ) : (
                 <>
+                  {isAuthenticated && <ChangesLink />}
                   {isAuthenticated && <SettingsDialog />}
                   <AuthButton />
                 </>
@@ -113,6 +115,7 @@ export function Layout() {
                 <OpeningControls />
               ) : (
                 <>
+                  {isAuthenticated && <ChangesLink />}
                   {isAuthenticated && <SettingsDialog />}
                   <AuthButton />
                 </>

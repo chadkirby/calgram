@@ -1,61 +1,28 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { useAll } from "jazz-tools/react";
 import { DateTime } from "luxon";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  appChanges,
-  disconnect,
-  listConnections,
-  undoAppChange,
-  type AppChange,
-  type Connection,
-} from "@/lib/connector";
+import { disconnect, listConnections, type Connection } from "@/lib/connector";
 import { app } from "../../jazz/jazz.generated";
-
-/** How many of the latest changes Settings lists. */
-const CHANGES_SHOWN = 10;
 
 /** The address an AI app is given to connect to Sammygram. */
 const connectorUrl = () => `${window.location.origin}/mcp`;
 
-/** Settings: the connector's address, and the apps connected to this account. */
-export function ConnectorCard() {
+/**
+ * Settings: the connector's address, and the apps connected to this account. What those
+ * apps changed is on its own page (ChangesPage); `onNavigate` runs when the link to it
+ * is followed, to close Settings.
+ */
+export function ConnectorCard({ onNavigate }: { onNavigate: () => void }) {
   const [connections, setConnections] = useState<Connection[] | "error">();
   const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState<string>();
   const [disconnectFailed, setDisconnectFailed] = useState(false);
-  // Live: a change an app makes while Settings is open appears at once.
-  const { data: log } = useAll(app.connectorChanges);
-  const changes = useMemo(() => appChanges(log ?? []).slice(0, CHANGES_SHOWN), [log]);
-  const [undoNote, setUndoNote] = useState<{ group: string; text: string }>();
-
-  const [undoing, setUndoing] = useState<string>();
-
-  const undo = async (change: AppChange) => {
-    setUndoing(change.group);
-    try {
-      const { undone, skipped } = await undoAppChange(change);
-      setUndoNote(
-        undone === 0
-          ? {
-              group: change.group,
-              text: "Nothing to undo: everything it touched has been changed again since.",
-            }
-          : skipped > 0
-            ? {
-                group: change.group,
-                text: `${skipped} ${skipped === 1 ? "entry was" : "entries were"} changed again afterwards and left as ${skipped === 1 ? "it is" : "they are"}.`,
-              }
-            : undefined,
-      );
-    } catch (error) {
-      console.error("Undoing a connected app's change failed:", error);
-      setUndoNote({ group: change.group, text: "Couldn't undo that. Please try again." });
-    } finally {
-      setUndoing(undefined);
-    }
-  };
+  // Live, so the link appears as soon as an app has changed something.
+  const { data: log } = useAll(app.connectorChanges.limit(1));
+  const hasChanges = (log?.length ?? 0) > 0;
 
   useEffect(() => {
     let live = true;
@@ -96,7 +63,8 @@ export function ConnectorCard() {
   };
 
   return (
-    <Card>
+    // min-w-0: without it the long address sets the card's width, wider than Settings.
+    <Card className="min-w-0">
       <CardHeader>
         <CardTitle>Connect your AI</CardTitle>
       </CardHeader>
@@ -148,39 +116,12 @@ export function ConnectorCard() {
             )}
           </div>
         )}
-        {changes.length > 0 && (
-          <div>
-            <h3 className="text-sm font-medium">Recent changes by connected apps</h3>
-            <ul className="divide-y">
-              {changes.map((change) => (
-                <li key={change.group} className="py-2">
-                  <div className="flex items-center gap-2">
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm truncate">{change.summary}</p>
-                      <p className="text-xs text-muted-foreground truncate">
-                        {change.app} · {DateTime.fromISO(change.at).toRelative()}
-                      </p>
-                    </div>
-                    {change.undone ? (
-                      <span className="text-xs text-muted-foreground px-3">Undone</span>
-                    ) : (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        disabled={undoing !== undefined}
-                        onClick={() => void undo(change)}
-                      >
-                        Undo
-                      </Button>
-                    )}
-                  </div>
-                  {undoNote?.group === change.group && (
-                    <output className="block text-xs text-muted-foreground">{undoNote.text}</output>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </div>
+        {hasChanges && (
+          <p className="text-sm">
+            <Link to="/changes" className="underline underline-offset-4" onClick={onNavigate}>
+              See what connected apps have changed
+            </Link>
+          </p>
         )}
       </CardContent>
     </Card>
