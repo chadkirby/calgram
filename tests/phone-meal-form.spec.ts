@@ -134,11 +134,13 @@ test("a meal can be logged and edited from the phone form, and the page keeps it
 
 test("saving with a field missing brings its message into view", async ({ page }) => {
   // A short window, so the fields under the save button start off the screen.
-  await page.setViewportSize({ width: 390, height: 500 });
+  await page.setViewportSize({ width: 390, height: 400 });
   await startNewAccount(page);
   const form = await openAddMeal(page);
   await pick(page, form, "Food Name", "Food", "kibble");
   await form.getByLabel("Meal weight input").fill("10");
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(form.getByRole("group", { name: "Food Category" })).not.toBeInViewport();
 
   await form.getByRole("button", { name: "Log Meal" }).click();
   await expect(form).toBeVisible();
