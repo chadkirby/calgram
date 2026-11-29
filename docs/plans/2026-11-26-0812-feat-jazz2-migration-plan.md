@@ -9,6 +9,8 @@ execution: code
 
 # Jazz 2 Migration - Plan
 
+> **Note:** the spike code this document cites under `spikes/jazz2/` was removed from the repository once the migration shipped. It is in git history: `git show 0a356ee:spikes/jazz2/README.md` lists each script and what it proved.
+
 ## Goal Capsule
 
 - **Objective:** People keep using calgram at the same address, with all their meals, weigh-ins and profile intact, after Jazz Cloud v1 shuts down. They never have to do anything to make that happen.

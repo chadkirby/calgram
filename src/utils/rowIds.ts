@@ -6,7 +6,8 @@
  * so re-running either never adds a copy.
  *
  * The construction below is a stored-data format: changing it would give every existing
- * row a new id. It matches the one verified in `spikes/jazz2/tests/classic-read.mjs`.
+ * row a new id. It matches the one verified against a real Classic account before the
+ * migration shipped (docs/jazz2-migration.md).
  */
 
 const ROW_ID_NAMESPACE = "calgram/rows/v1";

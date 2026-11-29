@@ -3,7 +3,6 @@
   "ignorePatterns": [
     "worker-configuration.d.ts",
     "pnpm-lock.yaml",
-    "spikes",
     "jazz/jazz.*",
     "jazz/migrations"
   ]
