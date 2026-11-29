@@ -19,4 +19,5 @@ A minimal calgram-shaped app used on 2026-11-25/26 to prove the Jazz 2 migration
 | `classic-volume.mjs` | Classic read of 4,700 meals (1.4 s) |
 | `jazz2-volume.mjs` | 4,700 Jazz 2 inserts acknowledged by the server (9.9 s under `vite dev`) |
 | `guards.mjs` | `tier: "remote"` reads see server truth; inserting an existing or deleted id is rejected |
+| `connector.mjs` | the Worker acts as a user from a bearer token (for an MCP connector): a grant linked to the device account as a second identity, then `jazz.forReqUser`. The browser stays a device account and its key still restores |
 | `redeploy.mjs`, `isolation.mjs` | accounts survive a redeploy; Preview data is separate from production |

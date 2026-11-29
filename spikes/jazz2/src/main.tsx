@@ -3,6 +3,9 @@ import { createRoot } from "react-dom/client";
 import { JazzProvider, useAll, useDb, useJazzSession } from "jazz-tools/react";
 import { app } from "../jazz.generated";
 import { BrowserPasskeyBackup } from "jazz-tools/passkey-backup";
+// @ts-expect-error Connector spike: an internal module, reached through a Vite alias.
+import { signChallenge } from "jazz-internal-identity";
+(window as any).__signChallenge = signChallenge;
 const passkeys = new BrowserPasskeyBackup({ appName: "Jazz spike" });
 const restoreFromPasskey = async (s: { restoreDeviceAccount(k: string): Promise<void> }) => s.restoreDeviceAccount(await passkeys.restore());
 

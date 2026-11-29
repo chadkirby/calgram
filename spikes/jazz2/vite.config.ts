@@ -7,6 +7,13 @@ export default defineConfig({
   plugins: [react(), cloudflare()],
   resolve: {
     alias: [
+      // Connector spike only: jazz-tools doesn't export its challenge signer.
+      {
+        find: "jazz-internal-identity",
+        replacement: fileURLToPath(
+          new URL("./local-first-auth/identity.js", import.meta.resolve("jazz-tools")),
+        ),
+      },
       // Drop jazz-tools' bundled Inspector UI (15 MB) from the Worker bundle.
       {
         find: /^\.\/inspector-ui-files\.js$/,
