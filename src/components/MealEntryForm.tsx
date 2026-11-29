@@ -527,6 +527,53 @@ export function MealEntryForm({
   const rowControl =
     "h-auto min-h-14 flex-1 min-w-0 justify-between rounded-none border-0 bg-transparent px-0 has-[>svg]:px-0 text-base font-medium shadow-none hover:bg-transparent dark:bg-transparent dark:hover:bg-transparent";
 
+  // The Food row. In a dialog it heads the list of fields; on a phone it sits above the
+  // weight, so the food being logged shows while the keyboard is up.
+  const foodRow = (
+    <>
+      <fieldset className="flex min-w-0 items-center gap-3 px-4">
+        <legend className="sr-only">Food Name</legend>
+        <span className={rowLabel} aria-hidden="true">
+          Food
+        </span>
+        {isPhone ? (
+          <PickerSheet
+            value={formData.foodName}
+            onValueChange={(value) => {
+              handleFoodSelection(value);
+              setPrefilled(null);
+              validateField("foodName", value);
+            }}
+            recentOptions={frequentFoods}
+            allOptions={allFoods}
+            title="Food"
+            noun="food"
+            placeholder="Choose a food"
+            className={cn(rowControl, !formData.foodName && "font-normal text-muted-foreground")}
+          />
+        ) : (
+          <Combobox
+            value={formData.foodName}
+            onValueChange={(value) => {
+              handleFoodSelection(value);
+              // If the user types/changes the food name manually, clear prefill hint
+              setPrefilled(null);
+              validateField("foodName", value);
+            }}
+            options={recentFoods}
+            placeholder="Choose a food"
+            emptyText="No recent foods found."
+            className={cn(rowControl, !formData.foodName && "font-normal text-muted-foreground")}
+          />
+        )}
+        {prefilled?.foodName && (
+          <Sparkles className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+        )}
+      </fieldset>
+      {errors.foodName && <p className="px-4 py-2 text-sm text-destructive">{errors.foodName}</p>}
+    </>
+  );
+
   return (
     <form
       onSubmit={onSubmit}
@@ -535,31 +582,26 @@ export function MealEntryForm({
     >
       {screen ? (
         <>
-          {/* On a phone the actions sit at the top, where the keyboard never covers them. */}
           <div
-            className="flex items-center justify-between gap-2 px-2 pb-1"
+            className="flex items-center justify-between gap-2 pr-2 pb-1 pl-5"
             style={{ paddingTop: "calc(8px + env(safe-area-inset-top, 0px))" }}
           >
+            <h2
+              id={screen.titleId}
+              className="min-w-0 truncate text-xl font-semibold tracking-tight"
+            >
+              {title || defaultTitle}
+            </h2>
             <Button
               type="button"
               variant="ghost"
               onClick={onCancel}
               disabled={isSubmitting}
-              className="h-11 px-3 text-base touch-manipulation"
+              className="h-11 shrink-0 px-3 text-base touch-manipulation"
             >
               Cancel
             </Button>
-            <Button
-              type="submit"
-              disabled={isSubmitting}
-              className="h-11 px-5 text-base touch-manipulation"
-            >
-              {submitLabel}
-            </Button>
           </div>
-          <h2 id={screen.titleId} className="px-5 pt-1 pb-2 text-xl font-semibold tracking-tight">
-            {title || defaultTitle}
-          </h2>
           <p className="sr-only">{description}</p>
         </>
       ) : (
@@ -574,6 +616,8 @@ export function MealEntryForm({
           screen ? "px-4 pb-4" : "min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4"
         }
       >
+        {screen && <div className="mb-3 rounded-xl border bg-card">{foodRow}</div>}
+
         {/* Scale readout */}
         <section className="flex flex-col items-center gap-3 rounded-2xl bg-muted/60 p-4">
           <WeightInput
@@ -634,56 +678,21 @@ export function MealEntryForm({
           </Tabs>
         </section>
 
+        {/* On a phone the save button comes straight after the weight: as low as it can
+            sit and still show above the keyboard, without being pinned there. */}
+        {screen && (
+          <Button
+            type="submit"
+            disabled={isSubmitting}
+            className="mt-3 h-14 w-full text-lg touch-manipulation"
+          >
+            {submitLabel}
+          </Button>
+        )}
+
         {/* Everything else, as short rows */}
         <div className="mt-4 divide-y rounded-xl border bg-card">
-          <fieldset className="flex min-w-0 items-center gap-3 px-4">
-            <legend className="sr-only">Food Name</legend>
-            <span className={rowLabel} aria-hidden="true">
-              Food
-            </span>
-            {isPhone ? (
-              <PickerSheet
-                value={formData.foodName}
-                onValueChange={(value) => {
-                  handleFoodSelection(value);
-                  setPrefilled(null);
-                  validateField("foodName", value);
-                }}
-                recentOptions={frequentFoods}
-                allOptions={allFoods}
-                title="Food"
-                noun="food"
-                placeholder="Choose a food"
-                className={cn(
-                  rowControl,
-                  !formData.foodName && "font-normal text-muted-foreground",
-                )}
-              />
-            ) : (
-              <Combobox
-                value={formData.foodName}
-                onValueChange={(value) => {
-                  handleFoodSelection(value);
-                  // If the user types/changes the food name manually, clear prefill hint
-                  setPrefilled(null);
-                  validateField("foodName", value);
-                }}
-                options={recentFoods}
-                placeholder="Choose a food"
-                emptyText="No recent foods found."
-                className={cn(
-                  rowControl,
-                  !formData.foodName && "font-normal text-muted-foreground",
-                )}
-              />
-            )}
-            {prefilled?.foodName && (
-              <Sparkles className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-            )}
-          </fieldset>
-          {errors.foodName && (
-            <p className="px-4 py-2 text-sm text-destructive">{errors.foodName}</p>
-          )}
+          {!screen && foodRow}
 
           <fieldset className="flex min-w-0 items-center gap-3 px-4">
             <legend className="sr-only">Food Category</legend>

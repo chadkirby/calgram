@@ -14,6 +14,8 @@ async function pick(page: Page, form: Locator, field: string, title: string, val
   await expect(picker).toBeHidden();
 }
 
+const top = async (locator: Locator) => (await locator.boundingBox())!.y;
+
 /** The form's text fields that sit inside something pinned to the window. */
 function pinnedFields(form: Locator) {
   return form.evaluate((root) =>
@@ -52,17 +54,19 @@ test("the meal form is a page of its own, with nothing pinned in place", async (
   expect(await pinnedFields(form)).toEqual([]);
   expect(await form.evaluate((root) => getComputedStyle(root).position)).toBe("static");
 
-  // Cancel and Log Meal come before the weight, at the top of the page, and the weight
-  // has the cursor.
-  const order = await form.evaluate((root) =>
-    [...root.querySelectorAll<HTMLElement>("button, input")]
-      .slice(0, 3)
-      .map((node) => node.getAttribute("aria-label") ?? node.textContent),
-  );
-  expect(order).toEqual(["Cancel", "Log Meal", "Meal weight input"]);
+  // Top to bottom: the food, the weight (which has the cursor), then Log Meal, then the
+  // other fields. The button is low on the part of the screen a phone's keyboard leaves
+  // showing, within reach of a thumb, and the food being logged shows above it.
   await expect(form.getByLabel("Meal weight input")).toBeFocused();
-  const submit = await form.getByRole("button", { name: "Log Meal" }).first().boundingBox();
-  expect(submit!.y + submit!.height).toBeLessThan(120);
+  const food = await top(form.getByRole("group", { name: "Food Name" }));
+  const weight = await top(form.getByLabel("Meal weight input"));
+  const submit = (await form.getByRole("button", { name: "Log Meal" }).first().boundingBox())!;
+  const category = await top(form.getByRole("group", { name: "Food Category" }));
+  expect(food).toBeLessThan(weight);
+  expect(weight).toBeLessThan(submit.y);
+  expect(submit.y).toBeLessThan(category);
+  expect(submit.y + submit.height).toBeLessThan(480);
+  expect(submit.width).toBeGreaterThan(300);
 
   // Escape closes a picker opened on top of the form before it closes the form.
   await form.getByRole("group", { name: "Food Name" }).getByRole("button").first().click();
