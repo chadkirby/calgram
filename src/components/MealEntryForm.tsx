@@ -10,6 +10,7 @@ import {
   TimePickerFooter,
   TimePickerTrigger,
 } from "@/components/reui/time-picker";
+import { usePhoneScreen } from "@/components/PhoneScreen";
 import { DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
@@ -221,7 +222,9 @@ export function MealEntryForm({
     () => [...new Set((mealEntries ?? []).map((meal) => meal.foodCategory))],
     [mealEntries],
   );
-  const isPhone = useIsPhone();
+  const formRef = React.useRef<HTMLFormElement>(null);
+  // Set when the form is a screen of its own on a phone, not a dialog.
+  const screen = usePhoneScreen();
   // Phone sheets list what was used most in the last 30 days first.
   const frequentFoods = React.useMemo(
     () => (mealEntries ? rankByRecentUse(mealEntries, "foodName") : []),
@@ -372,6 +375,12 @@ export function MealEntryForm({
         }
       });
       setErrors(newErrors);
+      // The save button can sit above the field at fault: bring the first message into view.
+      requestAnimationFrame(() =>
+        formRef.current
+          ?.querySelector("p.text-destructive")
+          ?.scrollIntoView({ block: "center", behavior: "smooth" }),
+      );
       return;
     }
 
@@ -479,49 +488,118 @@ export function MealEntryForm({
     }
   };
 
-  const handleClear = () => {
-    if (mode === "edit" && initialData) {
-      // Reset to initial data for edit mode
-      setFormData(getInitialFormData());
-    } else {
-      // Clear form for create mode
-      const preferredWeightUnit = UnitPreferenceManager.getMealWeightUnit(profile);
-      const preferredCalorieUnit = "g" as const;
-      setFormData({
-        date: getCurrentDate(),
-        time: getCurrentTime(),
-        foodName: "",
-        foodCategory: "",
-        caloriesPerDisplayValue: 0,
-        calorieUnit: preferredCalorieUnit,
-        weightValue: 0,
-        weightUnit: preferredWeightUnit,
-        notes: "",
-      });
-    }
-    setThrownOut(initiallyThrownOut);
-    setErrors({});
-  };
-
   const notesId = React.useId();
 
   const userName = profile?.firstName || profile?.name || "User";
   const defaultTitle = mode === "edit" ? `Edit Meal Entry` : `Log a meal for ${userName}`;
 
+  const description = "Enter the weight from the scale, then check the food, calories and time.";
+  const submitLabel = isSubmitting
+    ? mode === "edit"
+      ? "Updating..."
+      : "Logging..."
+    : mode === "edit"
+      ? "Update Meal"
+      : thrownOut
+        ? "Log Thrown Out"
+        : "Log Meal";
+
   const rowLabel = "w-20 shrink-0 text-muted-foreground";
   const rowControl =
     "h-auto min-h-14 flex-1 min-w-0 justify-between rounded-none border-0 bg-transparent px-0 has-[>svg]:px-0 text-base font-medium shadow-none hover:bg-transparent dark:bg-transparent dark:hover:bg-transparent";
 
-  return (
-    <form onSubmit={onSubmit} className="flex min-h-0 flex-1 flex-col" noValidate>
-      <DialogHeader className="px-5 pt-5 pb-2 text-left">
-        <DialogTitle className="pr-8 text-xl tracking-tight">{title || defaultTitle}</DialogTitle>
-        <DialogDescription className="sr-only">
-          Enter the weight from the scale, then check the food, calories and time.
-        </DialogDescription>
-      </DialogHeader>
+  // The Food row. In a dialog it heads the list of fields; on a phone it sits above the
+  // weight, so the food being logged shows while the keyboard is up.
+  const foodRow = (
+    <>
+      <fieldset className="flex min-w-0 items-center gap-3 px-4">
+        <legend className="sr-only">Food Name</legend>
+        <span className={rowLabel} aria-hidden="true">
+          Food
+        </span>
+        {screen ? (
+          <PickerSheet
+            value={formData.foodName}
+            onValueChange={(value) => {
+              handleFoodSelection(value);
+              setPrefilled(null);
+              validateField("foodName", value);
+            }}
+            recentOptions={frequentFoods}
+            allOptions={allFoods}
+            title="Food"
+            noun="food"
+            placeholder="Choose a food"
+            className={cn(rowControl, !formData.foodName && "font-normal text-muted-foreground")}
+          />
+        ) : (
+          <Combobox
+            value={formData.foodName}
+            onValueChange={(value) => {
+              handleFoodSelection(value);
+              // If the user types/changes the food name manually, clear prefill hint
+              setPrefilled(null);
+              validateField("foodName", value);
+            }}
+            options={recentFoods}
+            placeholder="Choose a food"
+            emptyText="No recent foods found."
+            className={cn(rowControl, !formData.foodName && "font-normal text-muted-foreground")}
+          />
+        )}
+        {prefilled?.foodName && (
+          <Sparkles className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+        )}
+      </fieldset>
+      {errors.foodName && <p className="px-4 py-2 text-sm text-destructive">{errors.foodName}</p>}
+    </>
+  );
 
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4">
+  return (
+    <form
+      ref={formRef}
+      onSubmit={onSubmit}
+      className={screen ? "mx-auto flex w-full max-w-lg flex-col" : "flex min-h-0 flex-1 flex-col"}
+      noValidate
+    >
+      {screen ? (
+        <>
+          <div
+            className="flex items-center justify-between gap-2 pr-2 pb-1 pl-5"
+            style={{ paddingTop: "calc(8px + env(safe-area-inset-top, 0px))" }}
+          >
+            <h2
+              id={screen.titleId}
+              className="min-w-0 truncate text-xl font-semibold tracking-tight"
+            >
+              {title || defaultTitle}
+            </h2>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={onCancel}
+              disabled={isSubmitting}
+              className="h-11 shrink-0 px-3 text-base touch-manipulation"
+            >
+              Cancel
+            </Button>
+          </div>
+          <p className="sr-only">{description}</p>
+        </>
+      ) : (
+        <DialogHeader className="px-5 pt-5 pb-2 text-left">
+          <DialogTitle className="pr-8 text-xl tracking-tight">{title || defaultTitle}</DialogTitle>
+          <DialogDescription className="sr-only">{description}</DialogDescription>
+        </DialogHeader>
+      )}
+
+      <div
+        className={
+          screen ? "px-4 pb-4" : "min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4"
+        }
+      >
+        {screen && <div className="mb-3 rounded-xl border bg-card">{foodRow}</div>}
+
         {/* Scale readout */}
         <section className="flex flex-col items-center gap-3 rounded-2xl bg-muted/60 p-4">
           <WeightInput
@@ -582,63 +660,28 @@ export function MealEntryForm({
           </Tabs>
         </section>
 
+        {/* On a phone the save button comes straight after the weight: as low as it can
+            sit and still show above the keyboard, without being pinned there. */}
+        {screen && (
+          <Button
+            type="submit"
+            disabled={isSubmitting}
+            className="mt-3 h-14 w-full text-lg touch-manipulation"
+          >
+            {submitLabel}
+          </Button>
+        )}
+
         {/* Everything else, as short rows */}
         <div className="mt-4 divide-y rounded-xl border bg-card">
-          <fieldset className="flex min-w-0 items-center gap-3 px-4">
-            <legend className="sr-only">Food Name</legend>
-            <span className={rowLabel} aria-hidden="true">
-              Food
-            </span>
-            {isPhone ? (
-              <PickerSheet
-                value={formData.foodName}
-                onValueChange={(value) => {
-                  handleFoodSelection(value);
-                  setPrefilled(null);
-                  validateField("foodName", value);
-                }}
-                recentOptions={frequentFoods}
-                allOptions={allFoods}
-                title="Food"
-                noun="food"
-                placeholder="Choose a food"
-                className={cn(
-                  rowControl,
-                  !formData.foodName && "font-normal text-muted-foreground",
-                )}
-              />
-            ) : (
-              <Combobox
-                value={formData.foodName}
-                onValueChange={(value) => {
-                  handleFoodSelection(value);
-                  // If the user types/changes the food name manually, clear prefill hint
-                  setPrefilled(null);
-                  validateField("foodName", value);
-                }}
-                options={recentFoods}
-                placeholder="Choose a food"
-                emptyText="No recent foods found."
-                className={cn(
-                  rowControl,
-                  !formData.foodName && "font-normal text-muted-foreground",
-                )}
-              />
-            )}
-            {prefilled?.foodName && (
-              <Sparkles className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-            )}
-          </fieldset>
-          {errors.foodName && (
-            <p className="px-4 py-2 text-sm text-destructive">{errors.foodName}</p>
-          )}
+          {!screen && foodRow}
 
           <fieldset className="flex min-w-0 items-center gap-3 px-4">
             <legend className="sr-only">Food Category</legend>
             <span className={rowLabel} aria-hidden="true">
               Category
             </span>
-            {isPhone ? (
+            {screen ? (
               <PickerSheet
                 value={formData.foodCategory}
                 onValueChange={(value) => {
@@ -800,72 +843,42 @@ export function MealEntryForm({
         )}
       </div>
 
-      <div
-        className="flex items-center gap-2 border-t bg-background px-4 pt-3"
-        style={{ paddingBottom: "calc(12px + env(safe-area-inset-bottom, 0px))" }}
-      >
-        <Button
-          type="button"
-          variant="ghost"
-          onClick={handleClear}
-          disabled={isSubmitting}
-          className="h-12 px-4 touch-manipulation"
+      {/* A dialog pins its actions under the fields. A phone screen has one Cancel beside
+          the title and one save button under the weight, and nothing more down here. */}
+      {!screen && (
+        <div
+          className="flex items-center gap-2 border-t bg-background px-4 pt-3"
+          style={{ paddingBottom: "calc(12px + env(safe-area-inset-bottom, 0px))" }}
         >
-          {mode === "edit" ? "Reset" : "Clear"}
-        </Button>
-        {mode === "edit" && (
+          {mode === "edit" && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={onCancel}
+              disabled={isSubmitting}
+              className="h-12 px-4 touch-manipulation"
+            >
+              Cancel
+            </Button>
+          )}
           <Button
-            type="button"
-            variant="outline"
-            onClick={onCancel}
+            type="submit"
             disabled={isSubmitting}
-            className="h-12 px-4 touch-manipulation"
+            className="h-12 flex-1 text-base touch-manipulation"
           >
-            Cancel
+            {isSubmitting
+              ? mode === "edit"
+                ? "Updating..."
+                : "Logging..."
+              : mode === "edit"
+                ? "Update Meal"
+                : thrownOut
+                  ? "Log Thrown Out"
+                  : "Log Meal"}
           </Button>
-        )}
-        <Button
-          type="submit"
-          disabled={isSubmitting}
-          className="h-12 flex-1 text-base touch-manipulation"
-        >
-          {isSubmitting
-            ? mode === "edit"
-              ? "Updating..."
-              : "Logging..."
-            : mode === "edit"
-              ? "Update Meal"
-              : thrownOut
-                ? "Log Thrown Out"
-                : "Log Meal"}
-        </Button>
-      </div>
+        </div>
+      )}
+      {screen && <div style={{ height: "calc(24px + env(safe-area-inset-bottom, 0px))" }} />}
     </form>
-  );
-}
-
-/** DialogContent classes that make the meal form a sheet from the bottom on phones. */
-export const mealSheetClassName = cn(
-  "flex max-h-[92dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-lg",
-  "max-sm:inset-x-0 max-sm:top-auto max-sm:bottom-0 max-sm:left-0 max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0",
-  "max-sm:rounded-b-none max-sm:rounded-t-2xl max-sm:border-x-0 max-sm:border-b-0",
-  "max-sm:data-[state=open]:zoom-in-100 max-sm:data-[state=closed]:zoom-out-100",
-  "max-sm:data-[state=open]:slide-in-from-bottom max-sm:data-[state=closed]:slide-out-to-bottom max-sm:duration-300",
-);
-
-/** Below Tailwind's sm breakpoint, pickers open as bottom sheets. */
-const PHONE_QUERY = "(max-width: 639px)";
-
-function subscribeToPhoneQuery(onChange: () => void) {
-  const query = window.matchMedia(PHONE_QUERY);
-  query.addEventListener("change", onChange);
-  return () => query.removeEventListener("change", onChange);
-}
-
-function useIsPhone() {
-  return React.useSyncExternalStore(
-    subscribeToPhoneQuery,
-    () => window.matchMedia(PHONE_QUERY).matches,
-    () => false,
   );
 }

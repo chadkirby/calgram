@@ -178,6 +178,8 @@ test("the edit control opens the meal sheet filled in from the prediction", asyn
   await expect(sheet.getByLabel("Calorie density input")).toHaveValue("3.50");
   await expect(sheet.getByLabel("Meal weight input")).toHaveValue("18");
   await expect(sheet.getByRole("group", { name: "Time" })).toContainText("19:00");
+  // The dialog offers saving and closing, with no Clear or Reset.
+  await expect(sheet.getByRole("button", { name: /^(Clear|Reset)$/ })).toHaveCount(0);
 
   // Closing without saving leaves the prediction, and Add Meal doesn't inherit its values.
   await page.keyboard.press("Escape");

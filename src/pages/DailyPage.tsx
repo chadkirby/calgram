@@ -17,9 +17,9 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { ChevronLeft, ChevronRight, Calendar, Trash2, Edit, Plus } from "lucide-react";
-import { MealEntryForm, mealSheetClassName } from "@/components/MealEntryForm";
+import { MealEntryForm } from "@/components/MealEntryForm";
+import { MealFormHost } from "@/components/MealFormHost";
 import { PredictedMealRow } from "@/components/PredictedMealRow";
 import {
   PieChart,
@@ -528,57 +528,45 @@ function DailyPageContent() {
         </CardContent>
       </Card>
 
-      {/* Edit Meal Sheet */}
-      <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
-        <DialogContent className={mealSheetClassName}>
-          {editingMeal && (
-            <MealEntryForm
-              mode="edit"
-              initialData={editingMeal}
-              onSuccess={handleEditSuccess}
-              onCancel={handleEditCancel}
-              showImport={false}
-            />
-          )}
-        </DialogContent>
-      </Dialog>
+      {/* The meal form: a dialog, or a screen of its own on a phone. */}
+      <MealFormHost open={isEditDialogOpen && editingMeal !== null} onClose={handleEditCancel}>
+        {editingMeal && (
+          <MealEntryForm
+            mode="edit"
+            initialData={editingMeal}
+            onSuccess={handleEditSuccess}
+            onCancel={handleEditCancel}
+            showImport={false}
+          />
+        )}
+      </MealFormHost>
 
-      {/* Add Meal Sheet */}
-      <Dialog open={isAddMealDialogOpen} onOpenChange={setIsAddMealDialogOpen}>
-        <DialogContent className={mealSheetClassName}>
+      <MealFormHost open={isAddMealDialogOpen} onClose={handleAddMealCancel}>
+        <MealEntryForm
+          mode="create"
+          onSuccess={handleAddMealSuccess}
+          onCancel={handleAddMealCancel}
+          showImport={false}
+          defaultDate={CalorieCalculator.formatDateForInput(selectedDate)}
+          suggestedFood={addMealSuggestion}
+        />
+      </MealFormHost>
+
+      {/* The meal form, starting from a prediction. */}
+      <MealFormHost open={editingPrediction !== null} onClose={() => setEditingPrediction(null)}>
+        {editingPrediction && (
           <MealEntryForm
             mode="create"
-            onSuccess={handleAddMealSuccess}
-            onCancel={handleAddMealCancel}
+            prefill={editingPrediction}
+            onSuccess={(meal) => {
+              markAccepted(editingPrediction, meal);
+              setEditingPrediction(null);
+            }}
+            onCancel={() => setEditingPrediction(null)}
             showImport={false}
-            defaultDate={CalorieCalculator.formatDateForInput(selectedDate)}
-            suggestedFood={addMealSuggestion}
           />
-        </DialogContent>
-      </Dialog>
-
-      {/* Predicted Meal Sheet: the meal form, starting from a prediction */}
-      <Dialog
-        open={editingPrediction !== null}
-        onOpenChange={(open) => {
-          if (!open) setEditingPrediction(null);
-        }}
-      >
-        <DialogContent className={mealSheetClassName}>
-          {editingPrediction && (
-            <MealEntryForm
-              mode="create"
-              prefill={editingPrediction}
-              onSuccess={(meal) => {
-                markAccepted(editingPrediction, meal);
-                setEditingPrediction(null);
-              }}
-              onCancel={() => setEditingPrediction(null)}
-              showImport={false}
-            />
-          )}
-        </DialogContent>
-      </Dialog>
+        )}
+      </MealFormHost>
     </div>
   );
 }

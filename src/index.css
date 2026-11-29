@@ -180,3 +180,8 @@
     }
   }
 }
+
+/* A phone screen (see PhoneScreen.tsx) stands in for the app while it is open. */
+html[data-phone-screen] #root {
+  display: none;
+}
