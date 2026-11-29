@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { useDb } from "jazz-tools/react";
 import { DateTime } from "luxon";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -20,6 +20,7 @@ import {
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { ChevronLeft, ChevronRight, Calendar, Trash2, Edit, Plus } from "lucide-react";
 import { MealEntryForm, mealSheetClassName } from "@/components/MealEntryForm";
+import { PredictedMealRow } from "@/components/PredictedMealRow";
 import {
   PieChart,
   Pie,
@@ -37,6 +38,7 @@ import { UnitPreferenceManager } from "../utils/UnitPreferenceManager";
 import { app } from "../../jazz/jazz.generated";
 import { useAccount } from "@/lib/account";
 import { useMealsIncludingDay, type Meal } from "@/lib/data";
+import { nearestSlot, usePredictedMeals, type PredictedMeal } from "@/lib/predictedMeals";
 import { useOnReturnAfterAway } from "@/hooks/useOnReturnAfterAway";
 
 /**
@@ -74,6 +76,18 @@ function DailyPageContent() {
   const [editingMeal, setEditingMeal] = useState<Meal | null>(null);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [isAddMealDialogOpen, setIsAddMealDialogOpen] = useState(false);
+  // The predicted meal open in the meal sheet, kept apart from Add Meal's sheet.
+  const [editingPrediction, setEditingPrediction] = useState<PredictedMeal | null>(null);
+  const { predicted, accept, markAccepted, dismiss, mealDeleted } = usePredictedMeals(
+    meals,
+    selectedDate,
+  );
+  // Add Meal starts from the predicted meal nearest the time the sheet was opened.
+  const [addMealOpenedAt, setAddMealOpenedAt] = useState(0);
+  const addMealSuggestion = useMemo(
+    () => nearestSlot(predicted, addMealOpenedAt),
+    [predicted, addMealOpenedAt],
+  );
   const datePickerInputRef = useRef<HTMLInputElement>(null);
 
   // Opening the app again later shows today, so new meals don't land on an old day.
@@ -96,6 +110,17 @@ function DailyPageContent() {
         .filter((meal) => CalorieCalculator.isSameDay(meal.timestamp, selectedDate))
         .toSorted(byTime),
     [meals, selectedDate],
+  );
+
+  // Logged meals first, then the predicted meals still expected, each in time order.
+  // Predicted meals appear only here: the total, the count and the pie read logged meals
+  // alone.
+  const mealRows = useMemo(
+    () => [
+      ...filteredMealEntries.map((meal) => ({ meal, predicted: null })),
+      ...predicted.map((slot) => ({ meal: null, predicted: slot })),
+    ],
+    [filteredMealEntries, predicted],
   );
 
   // Calculate daily totals for the selected date
@@ -167,6 +192,8 @@ function DailyPageContent() {
   // Handle meal deletion
   const handleDeleteMeal = (mealId: string) => {
     db.delete(app.mealEntries, mealId);
+    // If the meal came from a predicted one, that prediction shows again.
+    mealDeleted(mealId);
   };
 
   // Handle meal editing
@@ -189,6 +216,8 @@ function DailyPageContent() {
 
   // Handle adding new meal
   const handleAddMeal = () => {
+    const now = DateTime.now();
+    setAddMealOpenedAt(now.hour * 60 + now.minute);
     setIsAddMealDialogOpen(true);
   };
 
@@ -376,92 +405,108 @@ function DailyPageContent() {
                 </div>
               </CardHeader>
               <CardContent>
-                {filteredMealEntries.length > 0 ? (
+                {mealRows.length > 0 ? (
                   <div className="space-y-3">
-                    {filteredMealEntries.map((meal) => (
-                      <div
-                        key={meal.id}
-                        data-testid="meal-entry"
-                        className="flex items-center gap-3 p-3 border rounded-lg hover:bg-muted/30 transition-colors touch-manipulation"
-                      >
-                        {/* Left side - Time (fixed width) */}
-                        <div className="flex-shrink-0 text-xs sm:text-sm font-medium text-muted-foreground min-w-[60px]">
-                          {CalorieCalculator.formatTimeForDisplay(meal.timestamp)}
-                        </div>
+                    {mealRows.map(({ meal, predicted: slot }) =>
+                      slot ? (
+                        <Fragment key={slot.key}>
+                          {/* A rule between the logged meals and the predicted ones. */}
+                          {slot === predicted[0] && filteredMealEntries.length > 0 && (
+                            <hr data-testid="predicted-rule" className="border-border-strong" />
+                          )}
+                          <PredictedMealRow
+                            meal={slot}
+                            preferredUnit={UnitPreferenceManager.getMealWeightUnit(profile)}
+                            onAccept={() => void accept(slot)}
+                            onEdit={() => setEditingPrediction(slot)}
+                            onDismiss={() => dismiss(slot)}
+                          />
+                        </Fragment>
+                      ) : (
+                        <div
+                          key={meal.id}
+                          data-testid="meal-entry"
+                          className="flex items-center gap-3 p-3 border border-border-strong rounded-lg hover:bg-muted/30 transition-colors touch-manipulation"
+                        >
+                          {/* Left side - Time (fixed width) */}
+                          <div className="flex-shrink-0 text-xs sm:text-sm font-medium text-muted-foreground min-w-[60px]">
+                            {CalorieCalculator.formatTimeForDisplay(meal.timestamp)}
+                          </div>
 
-                        {/* Main content - flows like a paragraph */}
-                        <div className="flex-1 min-w-0 flex items-center flex-wrap gap-x-3 gap-y-1">
-                          <div className="text-xs sm:text-sm text-muted-foreground">
-                            {meal.foodCategory}
-                          </div>
-                          <div className="font-medium text-xs sm:text-sm" data-testid="meal-food">
-                            {meal.foodName}
-                          </div>
-                          <div className="text-xs sm:text-sm">
-                            {CalorieCalculator.getFormattedWeight(
-                              meal,
-                              UnitPreferenceManager.getMealWeightUnit(profile),
+                          {/* Main content - flows like a paragraph */}
+                          <div className="flex-1 min-w-0 flex items-center flex-wrap gap-x-3 gap-y-1">
+                            <div className="text-xs sm:text-sm text-muted-foreground">
+                              {meal.foodCategory}
+                            </div>
+                            <div className="font-medium text-xs sm:text-sm" data-testid="meal-food">
+                              {meal.foodName}
+                            </div>
+                            <div className="text-xs sm:text-sm">
+                              {CalorieCalculator.getFormattedWeight(
+                                meal,
+                                UnitPreferenceManager.getMealWeightUnit(profile),
+                              )}
+                            </div>
+                            <div className="text-xs sm:text-sm font-medium">
+                              {meal.totalCalories.toFixed(1)} cal
+                            </div>
+                            {meal.notes && (
+                              <div className="text-xs text-muted-foreground italic basis-full line-clamp-2">
+                                {meal.notes}
+                              </div>
                             )}
                           </div>
-                          <div className="text-xs sm:text-sm font-medium">
-                            {meal.totalCalories.toFixed(1)} cal
-                          </div>
-                          {meal.notes && (
-                            <div className="text-xs text-muted-foreground italic basis-full line-clamp-2">
-                              {meal.notes}
-                            </div>
-                          )}
-                        </div>
 
-                        {/* Right side - Edit and Delete buttons (fixed position) */}
-                        <div className="flex-shrink-0 flex gap-0.5">
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => handleEditMeal(meal)}
-                            className="h-8 w-7 sm:h-9 sm:w-8 p-0 text-muted-foreground hover:text-foreground touch-manipulation"
-                          >
-                            <Edit className="h-3 w-3 sm:h-4 sm:w-4" />
-                          </Button>
-                          <AlertDialog>
-                            <AlertDialogTrigger asChild>
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                className="h-8 w-7 sm:h-9 sm:w-8 p-0 text-destructive hover:text-destructive touch-manipulation"
-                              >
-                                <Trash2 className="h-3 w-3 sm:h-4 sm:w-4" />
-                              </Button>
-                            </AlertDialogTrigger>
-                            <AlertDialogContent className="max-w-[90vw] sm:max-w-lg mx-4">
-                              <AlertDialogHeader>
-                                <AlertDialogTitle className="text-base sm:text-lg">
-                                  Delete Meal Entry
-                                </AlertDialogTitle>
-                                <AlertDialogDescription className="text-sm sm:text-base">
-                                  Are you sure you want to delete this meal entry for "
-                                  {meal.foodName}"? This action cannot be undone.
-                                </AlertDialogDescription>
-                              </AlertDialogHeader>
-                              <AlertDialogFooter className="flex-col sm:flex-row gap-2 sm:gap-0">
-                                <AlertDialogCancel className="w-full sm:w-auto touch-manipulation">
-                                  Cancel
-                                </AlertDialogCancel>
-                                <AlertDialogAction
-                                  onClick={() => handleDeleteMeal(meal.id)}
-                                  className={cn(
-                                    buttonVariants({ variant: "destructive" }),
-                                    "w-full sm:w-auto touch-manipulation",
-                                  )}
+                          {/* Right side - Edit and Delete buttons (fixed position) */}
+                          <div className="flex-shrink-0 flex gap-0.5">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => handleEditMeal(meal)}
+                              className="h-8 w-7 sm:h-9 sm:w-8 p-0 text-muted-foreground hover:text-foreground touch-manipulation"
+                            >
+                              <Edit className="h-3 w-3 sm:h-4 sm:w-4" />
+                            </Button>
+                            <AlertDialog>
+                              <AlertDialogTrigger asChild>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  className="h-8 w-7 sm:h-9 sm:w-8 p-0 text-destructive hover:text-destructive touch-manipulation"
                                 >
-                                  Delete
-                                </AlertDialogAction>
-                              </AlertDialogFooter>
-                            </AlertDialogContent>
-                          </AlertDialog>
+                                  <Trash2 className="h-3 w-3 sm:h-4 sm:w-4" />
+                                </Button>
+                              </AlertDialogTrigger>
+                              <AlertDialogContent className="max-w-[90vw] sm:max-w-lg mx-4">
+                                <AlertDialogHeader>
+                                  <AlertDialogTitle className="text-base sm:text-lg">
+                                    Delete Meal Entry
+                                  </AlertDialogTitle>
+                                  <AlertDialogDescription className="text-sm sm:text-base">
+                                    Are you sure you want to delete this meal entry for "
+                                    {meal.foodName}"? This action cannot be undone.
+                                  </AlertDialogDescription>
+                                </AlertDialogHeader>
+                                <AlertDialogFooter className="flex-col sm:flex-row gap-2 sm:gap-0">
+                                  <AlertDialogCancel className="w-full sm:w-auto touch-manipulation">
+                                    Cancel
+                                  </AlertDialogCancel>
+                                  <AlertDialogAction
+                                    onClick={() => handleDeleteMeal(meal.id)}
+                                    className={cn(
+                                      buttonVariants({ variant: "destructive" }),
+                                      "w-full sm:w-auto touch-manipulation",
+                                    )}
+                                  >
+                                    Delete
+                                  </AlertDialogAction>
+                                </AlertDialogFooter>
+                              </AlertDialogContent>
+                            </AlertDialog>
+                          </div>
                         </div>
-                      </div>
-                    ))}
+                      ),
+                    )}
                   </div>
                 ) : (
                   <div className="text-center py-8 text-muted-foreground">
@@ -507,7 +552,31 @@ function DailyPageContent() {
             onCancel={handleAddMealCancel}
             showImport={false}
             defaultDate={CalorieCalculator.formatDateForInput(selectedDate)}
+            suggestedFood={addMealSuggestion}
           />
+        </DialogContent>
+      </Dialog>
+
+      {/* Predicted Meal Sheet: the meal form, starting from a prediction */}
+      <Dialog
+        open={editingPrediction !== null}
+        onOpenChange={(open) => {
+          if (!open) setEditingPrediction(null);
+        }}
+      >
+        <DialogContent className={mealSheetClassName}>
+          {editingPrediction && (
+            <MealEntryForm
+              mode="create"
+              prefill={editingPrediction}
+              onSuccess={(meal) => {
+                markAccepted(editingPrediction, meal);
+                setEditingPrediction(null);
+              }}
+              onCancel={() => setEditingPrediction(null)}
+              showImport={false}
+            />
+          )}
         </DialogContent>
       </Dialog>
     </div>

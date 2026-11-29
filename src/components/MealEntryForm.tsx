@@ -69,7 +69,25 @@ interface MealEntryFormProps {
   showImport?: boolean; // Only show import on create mode
   title?: string; // Custom title for the form
   defaultDate?: string; // Default date for create mode (YYYY-MM-DD format)
+  /** Create mode: start from a predicted meal's values instead of an empty form. */
+  prefill?: MealPrefill;
+  /**
+   * Create mode: the food to start with when the form would otherwise guess one. Only
+   * the food, its category and its calories are filled in.
+   */
+  suggestedFood?: Pick<Meal, "foodName" | "foodCategory" | "caloriesPerGram">;
 }
+
+/** What a predicted meal fills the form with. Its time is `timestamp`'s local time. */
+export type MealPrefill = Pick<
+  Meal,
+  | "timestamp"
+  | "foodName"
+  | "foodCategory"
+  | "caloriesPerGram"
+  | "caloriesPerDisplayUnit"
+  | "weightInGrams"
+>;
 
 export function MealEntryForm({
   mode,
@@ -78,6 +96,8 @@ export function MealEntryForm({
   onCancel,
   title,
   defaultDate,
+  prefill,
+  suggestedFood,
 }: MealEntryFormProps) {
   const { updateSyncStatus } = useNetworkStatus();
   const db = useDb();
@@ -121,6 +141,26 @@ export function MealEntryForm({
       };
     }
 
+    if (mode === "create" && prefill) {
+      const dateTime = DateTime.fromISO(prefill.timestamp);
+      const calorieUnit = prefill.caloriesPerDisplayUnit || preferredCalorieUnit;
+      return {
+        date: dateTime.toISODate() || getCurrentDate(),
+        time: dateTime.toFormat("HH:mm"),
+        foodName: prefill.foodName,
+        foodCategory: prefill.foodCategory,
+        caloriesPerDisplayValue: CalorieUnitConverter.fromCaloriesPerGram(
+          prefill.caloriesPerGram,
+          calorieUnit,
+        ),
+        calorieUnit,
+        // In the profile's unit, so saving doesn't change the account's preference.
+        weightValue: WeightConverter.fromGrams(prefill.weightInGrams, preferredWeightUnit),
+        weightUnit: preferredWeightUnit,
+        notes: "",
+      };
+    }
+
     return {
       date: defaultDate || getCurrentDate(),
       time: getCurrentTime(),
@@ -145,7 +185,7 @@ export function MealEntryForm({
   const [prefilled, setPrefilled] = React.useState<{
     foodName?: string;
     foodCategory?: string;
-  } | null>(null);
+  } | null>(prefill ? { foodName: prefill.foodName, foodCategory: prefill.foodCategory } : null);
 
   // Real-time validation helper
   const validateField = (field: keyof MealFormValues, value: any) => {
@@ -218,17 +258,29 @@ export function MealEntryForm({
 
     if (mealEntries.length === 0) return;
 
-    const prediction = FoodPredictor.getTopFoodPredictions(mealEntries, new Date(), 4, 1)[0];
-    if (!prediction) return;
-
-    const predictedFood = prediction.foodName;
-    const resolvedCategory =
-      FoodPredictor.resolveCategoryForFood(foodIntelligence, predictedFood, prediction.entries) ||
-      "";
+    // The page's suggestion knows what the day still expects; the form's own guess doesn't.
+    let predictedFood: string;
+    let resolvedCategory: string;
+    if (suggestedFood) {
+      predictedFood = suggestedFood.foodName;
+      resolvedCategory = suggestedFood.foodCategory;
+    } else {
+      const prediction = FoodPredictor.getTopFoodPredictions(mealEntries, new Date(), 4, 1)[0];
+      if (!prediction) return;
+      predictedFood = prediction.foodName;
+      resolvedCategory =
+        FoodPredictor.resolveCategoryForFood(foodIntelligence, predictedFood, prediction.entries) ||
+        "";
+    }
 
     // If food intelligence has a lastUsedCPG for this food, prefill calories per display unit (keep current unit)
     let caloriesPerDisplayValue = formData.caloriesPerDisplayValue;
-    if (foodIntelligence?.foodData?.[predictedFood]?.lastUsedCPG != null) {
+    if (suggestedFood) {
+      caloriesPerDisplayValue = CalorieUnitConverter.fromCaloriesPerGram(
+        suggestedFood.caloriesPerGram,
+        formData.calorieUnit,
+      );
+    } else if (foodIntelligence?.foodData?.[predictedFood]?.lastUsedCPG != null) {
       const cpg = foodIntelligence.foodData[predictedFood].lastUsedCPG;
       caloriesPerDisplayValue = CalorieUnitConverter.fromCaloriesPerGram(cpg, formData.calorieUnit);
     }
@@ -742,8 +794,8 @@ export function MealEntryForm({
 
         {prefilled?.foodName && !errors.foodName && (
           <p className="mt-3 flex items-center gap-1.5 px-1 text-sm text-muted-foreground">
-            <Sparkles className="size-3.5" aria-hidden="true" /> Filled in from {userName}’s recent
-            meals
+            <Sparkles className="size-3.5" aria-hidden="true" />{" "}
+            {prefill ? "Predicted" : "Filled in"} from {userName}’s recent meals
           </p>
         )}
       </div>

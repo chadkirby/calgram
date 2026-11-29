@@ -17,7 +17,7 @@ export interface FoodScore {
 /**
  * Normalize a food name for grouping (case-insensitive scoring groups).
  */
-function normalizeFoodName(name: string): string {
+export function normalizeFoodName(name: string): string {
   return name?.trim().toLowerCase() || "";
 }
 
