@@ -68,6 +68,11 @@ test("the meal form is a page of its own, with nothing pinned in place", async (
   expect(submit.y + submit.height).toBeLessThan(480);
   expect(submit.width).toBeGreaterThan(300);
 
+  // One of each action, and no Clear.
+  await expect(form.getByRole("button", { name: "Log Meal" })).toHaveCount(1);
+  await expect(form.getByRole("button", { name: "Cancel" })).toHaveCount(1);
+  await expect(form.getByRole("button", { name: /^(Clear|Reset)$/ })).toHaveCount(0);
+
   // Escape closes a picker opened on top of the form before it closes the form.
   await form.getByRole("group", { name: "Food Name" }).getByRole("button").first().click();
   const picker = page.getByRole("dialog", { name: "Food", exact: true });
@@ -108,7 +113,7 @@ test("a meal can be logged and edited from the phone form, and the page keeps it
   // The form starts at its top, whatever the page behind was scrolled to.
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
 
-  // Changing a field low in the form, then saving from the button at the end.
+  // Changing a field low in the form, then saving.
   const calories = form.getByLabel("Calorie density input");
   await calories.click();
   await calories.press("ControlOrMeta+a");

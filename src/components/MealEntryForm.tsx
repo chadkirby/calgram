@@ -861,52 +861,51 @@ export function MealEntryForm({
         )}
       </div>
 
-      {/* In a dialog the actions are pinned under the fields. On a phone they follow the
-          fields as part of the page, repeating the pair at the top. */}
-      <div
-        className={
-          screen
-            ? "flex items-center gap-2 px-4 pt-1"
-            : "flex items-center gap-2 border-t bg-background px-4 pt-3"
-        }
-        style={{ paddingBottom: "calc(12px + env(safe-area-inset-bottom, 0px))" }}
-      >
-        <Button
-          type="button"
-          variant="ghost"
-          onClick={handleClear}
-          disabled={isSubmitting}
-          className="h-12 px-4 touch-manipulation"
+      {/* A dialog pins its actions under the fields. A phone screen has one Cancel beside
+          the title and one save button under the weight, and nothing more down here. */}
+      {!screen && (
+        <div
+          className="flex items-center gap-2 border-t bg-background px-4 pt-3"
+          style={{ paddingBottom: "calc(12px + env(safe-area-inset-bottom, 0px))" }}
         >
-          {mode === "edit" ? "Reset" : "Clear"}
-        </Button>
-        {mode === "edit" && (
           <Button
             type="button"
-            variant="outline"
-            onClick={onCancel}
+            variant="ghost"
+            onClick={handleClear}
             disabled={isSubmitting}
             className="h-12 px-4 touch-manipulation"
           >
-            Cancel
+            {mode === "edit" ? "Reset" : "Clear"}
           </Button>
-        )}
-        <Button
-          type="submit"
-          disabled={isSubmitting}
-          className="h-12 flex-1 text-base touch-manipulation"
-        >
-          {isSubmitting
-            ? mode === "edit"
-              ? "Updating..."
-              : "Logging..."
-            : mode === "edit"
-              ? "Update Meal"
-              : thrownOut
-                ? "Log Thrown Out"
-                : "Log Meal"}
-        </Button>
-      </div>
+          {mode === "edit" && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={onCancel}
+              disabled={isSubmitting}
+              className="h-12 px-4 touch-manipulation"
+            >
+              Cancel
+            </Button>
+          )}
+          <Button
+            type="submit"
+            disabled={isSubmitting}
+            className="h-12 flex-1 text-base touch-manipulation"
+          >
+            {isSubmitting
+              ? mode === "edit"
+                ? "Updating..."
+                : "Logging..."
+              : mode === "edit"
+                ? "Update Meal"
+                : thrownOut
+                  ? "Log Thrown Out"
+                  : "Log Meal"}
+          </Button>
+        </div>
+      )}
+      {screen && <div style={{ height: "calc(24px + env(safe-area-inset-bottom, 0px))" }} />}
     </form>
   );
 }
