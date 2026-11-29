@@ -483,30 +483,6 @@ export function MealEntryForm({
     }
   };
 
-  const handleClear = () => {
-    if (mode === "edit" && initialData) {
-      // Reset to initial data for edit mode
-      setFormData(getInitialFormData());
-    } else {
-      // Clear form for create mode
-      const preferredWeightUnit = UnitPreferenceManager.getMealWeightUnit(profile);
-      const preferredCalorieUnit = "g" as const;
-      setFormData({
-        date: getCurrentDate(),
-        time: getCurrentTime(),
-        foodName: "",
-        foodCategory: "",
-        caloriesPerDisplayValue: 0,
-        calorieUnit: preferredCalorieUnit,
-        weightValue: 0,
-        weightUnit: preferredWeightUnit,
-        notes: "",
-      });
-    }
-    setThrownOut(initiallyThrownOut);
-    setErrors({});
-  };
-
   const notesId = React.useId();
 
   const userName = profile?.firstName || profile?.name || "User";
@@ -868,15 +844,6 @@ export function MealEntryForm({
           className="flex items-center gap-2 border-t bg-background px-4 pt-3"
           style={{ paddingBottom: "calc(12px + env(safe-area-inset-bottom, 0px))" }}
         >
-          <Button
-            type="button"
-            variant="ghost"
-            onClick={handleClear}
-            disabled={isSubmitting}
-            className="h-12 px-4 touch-manipulation"
-          >
-            {mode === "edit" ? "Reset" : "Clear"}
-          </Button>
           {mode === "edit" && (
             <Button
               type="button"
