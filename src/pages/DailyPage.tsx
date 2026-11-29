@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { useDb } from "jazz-tools/react";
 import { DateTime } from "luxon";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -112,17 +112,16 @@ function DailyPageContent() {
     [meals, selectedDate],
   );
 
-  // Logged and predicted meals in one list, in time order. Predicted meals appear only
-  // here: the total, the count and the pie read logged meals alone.
-  const mealRows = useMemo(() => {
-    const ms = (timestamp: string) => DateTime.fromISO(timestamp).toMillis();
-    const rows = [
-      ...filteredMealEntries.map((meal) => ({ meal, predicted: null, ms: ms(meal.timestamp) })),
-      ...predicted.map((slot) => ({ meal: null, predicted: slot, ms: ms(slot.timestamp) })),
-    ];
-    // The sort is stable and logged meals come first, so they win a tie.
-    return rows.toSorted((a, b) => a.ms - b.ms);
-  }, [filteredMealEntries, predicted]);
+  // Logged meals first, then the predicted meals still expected, each in time order.
+  // Predicted meals appear only here: the total, the count and the pie read logged meals
+  // alone.
+  const mealRows = useMemo(
+    () => [
+      ...filteredMealEntries.map((meal) => ({ meal, predicted: null })),
+      ...predicted.map((slot) => ({ meal: null, predicted: slot })),
+    ],
+    [filteredMealEntries, predicted],
+  );
 
   // Calculate daily totals for the selected date
   const dailyCalories = CalorieCalculator.calculateDailyTotal(meals, selectedDate);
@@ -410,14 +409,19 @@ function DailyPageContent() {
                   <div className="space-y-3">
                     {mealRows.map(({ meal, predicted: slot }) =>
                       slot ? (
-                        <PredictedMealRow
-                          key={slot.key}
-                          meal={slot}
-                          preferredUnit={UnitPreferenceManager.getMealWeightUnit(profile)}
-                          onAccept={() => void accept(slot)}
-                          onEdit={() => setEditingPrediction(slot)}
-                          onDismiss={() => dismiss(slot)}
-                        />
+                        <Fragment key={slot.key}>
+                          {/* A rule between the logged meals and the predicted ones. */}
+                          {slot === predicted[0] && filteredMealEntries.length > 0 && (
+                            <hr data-testid="predicted-rule" className="border-border-strong" />
+                          )}
+                          <PredictedMealRow
+                            meal={slot}
+                            preferredUnit={UnitPreferenceManager.getMealWeightUnit(profile)}
+                            onAccept={() => void accept(slot)}
+                            onEdit={() => setEditingPrediction(slot)}
+                            onDismiss={() => dismiss(slot)}
+                          />
+                        </Fragment>
                       ) : (
                         <div
                           key={meal.id}

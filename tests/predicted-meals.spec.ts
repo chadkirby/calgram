@@ -80,6 +80,7 @@ test("an empty day lists the predicted meals, and tapping one logs it", async ({
   expect(await predictedSummary(page)).toEqual(SKELETON);
   await expect(mealNames(page)).toHaveCount(0);
   await expect(page.getByTestId("daily-total")).toHaveText("0.0");
+  await expect(page.getByTestId("predicted-rule")).toHaveCount(0);
   await expect(page.getByText(EMPTY_LIST)).toHaveCount(0);
   await expect(page.getByText("No meals logged for this date")).toBeVisible();
 
@@ -146,6 +147,23 @@ test("a prediction can be dismissed, and a meal logged by hand clears the one it
   await addMeal(page, { food: "kibble", grams: 12, time: "1:15 PM" });
   await expect(mealNames(page)).toHaveText(["kibble"]);
   expect(await predictedSummary(page)).toEqual(SKELETON.slice(2));
+
+  // Logged meals come first, then a rule, then the predictions: a meal logged for 9:00 PM
+  // still sits above the 7:00 PM prediction.
+  await addMeal(page, {
+    food: "treat",
+    category: "Treats",
+    grams: 1,
+    caloriesPerUnit: 2,
+    time: "9:00 PM",
+  });
+  await expect(mealNames(page)).toHaveText(["kibble", "treat"]);
+  const order = await page
+    .locator(
+      '[data-testid="meal-entry"], [data-testid="predicted-rule"], [data-testid="predicted-meal"]',
+    )
+    .evaluateAll((rows) => rows.map((row) => row.getAttribute("data-testid")));
+  expect(order).toEqual(["meal-entry", "meal-entry", "predicted-rule", "predicted-meal"]);
 });
 
 test("the edit control opens the meal sheet filled in from the prediction", async ({ page }) => {

@@ -53,6 +53,7 @@ Sammy's feeding routine is stable: the same foods, at about the same weights, in
 - R10. A meal logged today with the same food, within 2 hours of a prediction's time, clears that prediction. One meal clears at most one prediction.
 - R11. A prediction the owner accepted, by tap or by sheet, does not come back that day on that device, whatever time or food the meal was saved with. Deleting that meal on that device brings the prediction back.
 - R12. Tapping a prediction twice logs one meal.
+- R14. Changed after the build, replacing the single time-ordered list in R1: logged meals are listed first, then a horizontal rule, then the predicted meals still showing, each group in time order. The rule shows only when both groups have rows.
 - R13. Added after the build: Add Meal starts from the food of the prediction nearest the time the sheet was opened, among those still showing. It fills the food, category and calories only; the weight stays empty and the time is now. With no prediction showing, it guesses as before. The earlier guess scored foods by how often they were logged and ignored what the day still expected, so it offered kibble at pup cup's time about one time in seven, and three such guesses were saved unnoticed in one week.
 
 ### Key Decisions
