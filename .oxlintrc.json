@@ -13,7 +13,6 @@
   "ignorePatterns": [
     "dist",
     "worker-configuration.d.ts",
-    "spikes",
     "jazz/jazz.generated.ts",
     "src/components/reui",
     "src/components/ui/input-group.tsx"

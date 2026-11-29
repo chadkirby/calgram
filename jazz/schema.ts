@@ -23,6 +23,22 @@ export const schema = s.defineSchema({
     unit: s.enum("lbs", "kg").optional(),
     notes: s.string().optional(),
   }),
+  // What a connected app changed (worker/connector), so it can be undone. One row per
+  // change; a bulk change too big for one row spans several sharing a `group`.
+  connectorChanges: s.table({
+    // When, as an ISO instant.
+    at: s.string(),
+    // The app's name and its OAuth client id.
+    app: s.string(),
+    clientId: s.string(),
+    // One line for the list in Settings.
+    summary: s.string(),
+    group: s.string(),
+    // The rows touched, with their values before and after: src/utils/connectorChanges.ts.
+    changes: s.json(),
+    // Set once undone, as an ISO instant.
+    undoneAt: s.string().optional(),
+  }),
   profile: s.table({
     name: s.string().optional(),
     firstName: s.string().optional(),
@@ -42,4 +58,5 @@ export const permissions = definePermissions({
   mealEntries: ownerOnly,
   weightEntries: ownerOnly,
   profile: ownerOnly,
+  connectorChanges: ownerOnly,
 });

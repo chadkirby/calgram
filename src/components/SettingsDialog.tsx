@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ConnectorCard } from "@/components/ConnectorCard";
 import { DataCard } from "@/components/DataCard";
 import { useAccount, useSavePasskey } from "@/lib/account";
 
@@ -129,6 +130,9 @@ export function SettingsDialog() {
               )}
             </CardContent>
           </Card>
+
+          {/* Mounted only while Settings is open, so the list is asked for then. */}
+          {open && <ConnectorCard onNavigate={() => setOpen(false)} />}
 
           {/* Data Card */}
           <DataCard />

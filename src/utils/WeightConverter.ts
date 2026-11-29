@@ -3,7 +3,7 @@
  * Supports grams, ounces, pounds, and kilograms with high precision
  */
 
-import type { MealWeightUnit, BodyWeightUnit } from "@/schema";
+import type { MealWeightUnit, BodyWeightUnit } from "../schema";
 
 export type WeightUnit = MealWeightUnit | BodyWeightUnit;
 

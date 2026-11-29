@@ -58,8 +58,16 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET") return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
-  // Sync and the Worker's API always go to the server.
-  if (url.pathname.startsWith("/jazz") || url.pathname.startsWith("/api/")) return;
+  // Sync, the Worker's API and the connector's endpoints always go to the server.
+  if (
+    url.pathname.startsWith("/jazz") ||
+    url.pathname.startsWith("/api/") ||
+    url.pathname === "/mcp" ||
+    url.pathname.startsWith("/oauth/") ||
+    url.pathname.startsWith("/.well-known/")
+  ) {
+    return;
+  }
 
   const isFile =
     url.pathname !== "/" && (PRECACHED.has(url.pathname) || /\.\w+$/.test(url.pathname));
