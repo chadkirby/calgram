@@ -49,7 +49,8 @@ function MovingData({ copied, total }: { copied: number; total: number }) {
 
 /**
  * The guided screen when migration fails (R7): retry, or download the old data. When a
- * long-open tab elsewhere is the cause, retrying can't work, so it says what will.
+ * long-open tab elsewhere is the cause, retrying can't work: closing that tab and
+ * reloading this one does.
  */
 function MigrationFallback({
   identity,
@@ -89,8 +90,7 @@ function MigrationFallback({
           <h1 className="text-xl font-semibold">Sammygram is open in another tab</h1>
           <p className="max-w-md text-sm text-muted-foreground">
             Another Sammygram tab or window has been open for a while, and it's keeping this one
-            from starting. Nothing has been lost. Close every Sammygram tab and window, including
-            this one, then open Sammygram again.
+            from starting. Close the other Sammygram tabs and windows, then reload this page.
           </p>
         </>
       ) : (
@@ -104,7 +104,11 @@ function MigrationFallback({
         </>
       )}
       <div className="flex flex-wrap justify-center gap-3">
-        {cause !== "staleTab" && (
+        {cause === "staleTab" ? (
+          <Button onClick={() => window.location.reload()} disabled={downloading}>
+            Reload
+          </Button>
+        ) : (
           <Button onClick={() => void beginMigration(identity)} disabled={downloading}>
             Try again
           </Button>
