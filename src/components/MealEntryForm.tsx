@@ -10,6 +10,8 @@ import {
   TimePickerFooter,
   TimePickerTrigger,
 } from "@/components/reui/time-picker";
+import { usePhoneScreen } from "@/components/PhoneScreen";
+import { useIsPhone } from "@/hooks/useIsPhone";
 import { DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
@@ -222,6 +224,8 @@ export function MealEntryForm({
     [mealEntries],
   );
   const isPhone = useIsPhone();
+  // Set when the form is a screen of its own on a phone, not a dialog.
+  const screen = usePhoneScreen();
   // Phone sheets list what was used most in the last 30 days first.
   const frequentFoods = React.useMemo(
     () => (mealEntries ? rankByRecentUse(mealEntries, "foodName") : []),
@@ -508,20 +512,68 @@ export function MealEntryForm({
   const userName = profile?.firstName || profile?.name || "User";
   const defaultTitle = mode === "edit" ? `Edit Meal Entry` : `Log a meal for ${userName}`;
 
+  const description = "Enter the weight from the scale, then check the food, calories and time.";
+  const submitLabel = isSubmitting
+    ? mode === "edit"
+      ? "Updating..."
+      : "Logging..."
+    : mode === "edit"
+      ? "Update Meal"
+      : thrownOut
+        ? "Log Thrown Out"
+        : "Log Meal";
+
   const rowLabel = "w-20 shrink-0 text-muted-foreground";
   const rowControl =
     "h-auto min-h-14 flex-1 min-w-0 justify-between rounded-none border-0 bg-transparent px-0 has-[>svg]:px-0 text-base font-medium shadow-none hover:bg-transparent dark:bg-transparent dark:hover:bg-transparent";
 
   return (
-    <form onSubmit={onSubmit} className="flex min-h-0 flex-1 flex-col" noValidate>
-      <DialogHeader className="px-5 pt-5 pb-2 text-left">
-        <DialogTitle className="pr-8 text-xl tracking-tight">{title || defaultTitle}</DialogTitle>
-        <DialogDescription className="sr-only">
-          Enter the weight from the scale, then check the food, calories and time.
-        </DialogDescription>
-      </DialogHeader>
+    <form
+      onSubmit={onSubmit}
+      className={screen ? "mx-auto flex w-full max-w-lg flex-col" : "flex min-h-0 flex-1 flex-col"}
+      noValidate
+    >
+      {screen ? (
+        <>
+          {/* On a phone the actions sit at the top, where the keyboard never covers them. */}
+          <div
+            className="flex items-center justify-between gap-2 px-2 pb-1"
+            style={{ paddingTop: "calc(8px + env(safe-area-inset-top, 0px))" }}
+          >
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={onCancel}
+              disabled={isSubmitting}
+              className="h-11 px-3 text-base touch-manipulation"
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              disabled={isSubmitting}
+              className="h-11 px-5 text-base touch-manipulation"
+            >
+              {submitLabel}
+            </Button>
+          </div>
+          <h2 id={screen.titleId} className="px-5 pt-1 pb-2 text-xl font-semibold tracking-tight">
+            {title || defaultTitle}
+          </h2>
+          <p className="sr-only">{description}</p>
+        </>
+      ) : (
+        <DialogHeader className="px-5 pt-5 pb-2 text-left">
+          <DialogTitle className="pr-8 text-xl tracking-tight">{title || defaultTitle}</DialogTitle>
+          <DialogDescription className="sr-only">{description}</DialogDescription>
+        </DialogHeader>
+      )}
 
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4">
+      <div
+        className={
+          screen ? "px-4 pb-4" : "min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4"
+        }
+      >
         {/* Scale readout */}
         <section className="flex flex-col items-center gap-3 rounded-2xl bg-muted/60 p-4">
           <WeightInput
@@ -800,8 +852,14 @@ export function MealEntryForm({
         )}
       </div>
 
+      {/* In a dialog the actions are pinned under the fields. On a phone they follow the
+          fields as part of the page, repeating the pair at the top. */}
       <div
-        className="flex items-center gap-2 border-t bg-background px-4 pt-3"
+        className={
+          screen
+            ? "flex items-center gap-2 px-4 pt-1"
+            : "flex items-center gap-2 border-t bg-background px-4 pt-3"
+        }
         style={{ paddingBottom: "calc(12px + env(safe-area-inset-bottom, 0px))" }}
       >
         <Button
@@ -841,31 +899,5 @@ export function MealEntryForm({
         </Button>
       </div>
     </form>
-  );
-}
-
-/** DialogContent classes that make the meal form a sheet from the bottom on phones. */
-export const mealSheetClassName = cn(
-  "flex max-h-[92dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-lg",
-  "max-sm:inset-x-0 max-sm:top-auto max-sm:bottom-0 max-sm:left-0 max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0",
-  "max-sm:rounded-b-none max-sm:rounded-t-2xl max-sm:border-x-0 max-sm:border-b-0",
-  "max-sm:data-[state=open]:zoom-in-100 max-sm:data-[state=closed]:zoom-out-100",
-  "max-sm:data-[state=open]:slide-in-from-bottom max-sm:data-[state=closed]:slide-out-to-bottom max-sm:duration-300",
-);
-
-/** Below Tailwind's sm breakpoint, pickers open as bottom sheets. */
-const PHONE_QUERY = "(max-width: 639px)";
-
-function subscribeToPhoneQuery(onChange: () => void) {
-  const query = window.matchMedia(PHONE_QUERY);
-  query.addEventListener("change", onChange);
-  return () => query.removeEventListener("change", onChange);
-}
-
-function useIsPhone() {
-  return React.useSyncExternalStore(
-    subscribeToPhoneQuery,
-    () => window.matchMedia(PHONE_QUERY).matches,
-    () => false,
   );
 }
