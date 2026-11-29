@@ -14,14 +14,27 @@ import { deriveDeviceKey, findClassicSession, type ClassicIdentity } from "./cla
  * - `checking`: a Classic identity was found and it isn't known yet whether it needs
  *   migrating. Shows the same launch screen as the session (`<Launching>`).
  * - `moving`: copying Classic data ("Moving your data").
- * - `failed`: the guided screen, with retry and a download of the old data (R7).
+ * - `failed`: the guided screen, with retry and a download of the old data (R7). `cause`
+ *   is `staleTab` when another long-open tab is what stopped it (see `isStaleTabError`).
  * - `idle`: nothing to do, or done. The app shows as usual.
  */
 export type MigrationState =
   | { kind: "idle" }
   | { kind: "checking" }
   | { kind: "moving"; copied: number; total: number }
-  | { kind: "failed"; identity: ClassicIdentity };
+  | { kind: "failed"; identity: ClassicIdentity; cause: MigrationFailureCause };
+
+export type MigrationFailureCause = "staleTab" | "other";
+
+/**
+ * Whether `error` is jazz-tools 2.0.0-beta.5 turning this tab away because another tab
+ * has kept the shared worker open for over an hour. The worker checks a joining tab
+ * against the token it was opened with, which expires after an hour and is never
+ * renewed, so every new tab fails until all of them are closed. Retrying can't help.
+ */
+export function isStaleTabError(error: unknown): boolean {
+  return /token expired/i.test(error instanceof Error ? error.message : String(error));
+}
 
 let state: MigrationState = { kind: "idle" };
 let running: Promise<void> | undefined;
@@ -247,7 +260,11 @@ export function beginMigration(identity: ClassicIdentity, run = migrate): Promis
     } catch (error) {
       live = false;
       console.error("Migration failed:", error);
-      setState({ kind: "failed", identity });
+      setState({
+        kind: "failed",
+        identity,
+        cause: isStaleTabError(error) ? "staleTab" : "other",
+      });
     } finally {
       running = undefined;
     }

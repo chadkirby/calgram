@@ -6,6 +6,7 @@ import {
   CARRIED_ROWS_KEY,
   copyRows,
   getMigrationState,
+  isStaleTabError,
   type MigrationState,
   migratedProfile,
   migratedProfileId,
@@ -146,5 +147,38 @@ describe("beginMigration", () => {
     expect(getMigrationState().kind).toBe("failed");
     report?.({ kind: "moving", copied: 2, total: 3 });
     expect(getMigrationState().kind).toBe("failed");
+  });
+});
+
+describe("isStaleTabError", () => {
+  it("recognizes the shared worker's expired token", () => {
+    expect(isStaleTabError(new Error("token expired: exp=1795895736, now=1795985611"))).toBe(true);
+  });
+
+  it("leaves other failures alone", () => {
+    expect(isStaleTabError(new Error("a row was rejected"))).toBe(false);
+    expect(isStaleTabError(undefined)).toBe(false);
+  });
+});
+
+describe("beginMigration's failure cause", () => {
+  const identity = { seed: new Uint8Array(32), accountId: "co_zA" };
+  const failWith = (error: Error) =>
+    beginMigration(identity, async () => {
+      throw error;
+    }).then(getMigrationState);
+
+  it("is staleTab when another tab's worker turned this one away", async () => {
+    expect(await failWith(new Error("token expired: exp=1, now=2"))).toMatchObject({
+      kind: "failed",
+      cause: "staleTab",
+    });
+  });
+
+  it("is other for anything else", async () => {
+    expect(await failWith(new Error("a row was rejected"))).toMatchObject({
+      kind: "failed",
+      cause: "other",
+    });
   });
 });
