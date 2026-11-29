@@ -10,6 +10,7 @@ import {
   TimePickerFooter,
   TimePickerTrigger,
 } from "@/components/reui/time-picker";
+import { useVisibleViewport } from "@/hooks/useVisibleViewport";
 import { DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
@@ -222,6 +223,7 @@ export function MealEntryForm({
     [mealEntries],
   );
   const isPhone = useIsPhone();
+  useVisibleViewport();
   // Phone sheets list what was used most in the last 30 days first.
   const frequentFoods = React.useMemo(
     () => (mealEntries ? rankByRecentUse(mealEntries, "foodName") : []),
@@ -847,7 +849,9 @@ export function MealEntryForm({
 /** DialogContent classes that make the meal form a sheet from the bottom on phones. */
 export const mealSheetClassName = cn(
   "flex max-h-[92dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-lg",
-  "max-sm:inset-x-0 max-sm:top-auto max-sm:bottom-0 max-sm:left-0 max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0",
+  // On phones the sheet stays above the on-screen keyboard: see useVisibleViewport.
+  "max-sm:max-h-[calc(var(--visible-height,100dvh)*0.92)] max-sm:bottom-[var(--keyboard-inset,0px)]",
+  "max-sm:inset-x-0 max-sm:top-auto max-sm:left-0 max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0",
   "max-sm:rounded-b-none max-sm:rounded-t-2xl max-sm:border-x-0 max-sm:border-b-0",
   "max-sm:data-[state=open]:zoom-in-100 max-sm:data-[state=closed]:zoom-out-100",
   "max-sm:data-[state=open]:slide-in-from-bottom max-sm:data-[state=closed]:slide-out-to-bottom max-sm:duration-300",
