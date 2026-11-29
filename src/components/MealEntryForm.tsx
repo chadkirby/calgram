@@ -11,7 +11,6 @@ import {
   TimePickerTrigger,
 } from "@/components/reui/time-picker";
 import { usePhoneScreen } from "@/components/PhoneScreen";
-import { useIsPhone } from "@/hooks/useIsPhone";
 import { DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
@@ -223,7 +222,7 @@ export function MealEntryForm({
     () => [...new Set((mealEntries ?? []).map((meal) => meal.foodCategory))],
     [mealEntries],
   );
-  const isPhone = useIsPhone();
+  const formRef = React.useRef<HTMLFormElement>(null);
   // Set when the form is a screen of its own on a phone, not a dialog.
   const screen = usePhoneScreen();
   // Phone sheets list what was used most in the last 30 days first.
@@ -376,6 +375,12 @@ export function MealEntryForm({
         }
       });
       setErrors(newErrors);
+      // The save button can sit above the field at fault: bring the first message into view.
+      requestAnimationFrame(() =>
+        formRef.current
+          ?.querySelector("p.text-destructive")
+          ?.scrollIntoView({ block: "center", behavior: "smooth" }),
+      );
       return;
     }
 
@@ -512,7 +517,7 @@ export function MealEntryForm({
         <span className={rowLabel} aria-hidden="true">
           Food
         </span>
-        {isPhone ? (
+        {screen ? (
           <PickerSheet
             value={formData.foodName}
             onValueChange={(value) => {
@@ -552,6 +557,7 @@ export function MealEntryForm({
 
   return (
     <form
+      ref={formRef}
       onSubmit={onSubmit}
       className={screen ? "mx-auto flex w-full max-w-lg flex-col" : "flex min-h-0 flex-1 flex-col"}
       noValidate
@@ -675,7 +681,7 @@ export function MealEntryForm({
             <span className={rowLabel} aria-hidden="true">
               Category
             </span>
-            {isPhone ? (
+            {screen ? (
               <PickerSheet
                 value={formData.foodCategory}
                 onValueChange={(value) => {

@@ -131,3 +131,18 @@ test("a meal can be logged and edited from the phone form, and the page keeps it
   expect(await page.evaluate(() => window.scrollY)).toBe(scrolledTo);
   await expect(page.getByTestId("daily-total")).toHaveText("40.0");
 });
+
+test("saving with a field missing brings its message into view", async ({ page }) => {
+  // A short window, so the fields under the save button start off the screen.
+  await page.setViewportSize({ width: 390, height: 500 });
+  await startNewAccount(page);
+  const form = await openAddMeal(page);
+  await pick(page, form, "Food Name", "Food", "kibble");
+  await form.getByLabel("Meal weight input").fill("10");
+
+  await form.getByRole("button", { name: "Log Meal" }).click();
+  await expect(form).toBeVisible();
+  const message = form.locator("p.text-destructive").first();
+  await expect(message).toBeInViewport();
+  await expect(mealNames(page)).toHaveCount(0);
+});
