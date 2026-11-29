@@ -387,6 +387,10 @@ test("an app's changes are logged, and it or the user can undo them", async ({ p
   await settings.getByRole("link", { name: "See what connected apps have changed" }).click();
   await expect(page).toHaveURL(/\/changes$/);
   await expect(settings).toBeHidden();
+  // Back returns to the page it was opened from.
+  await page.getByRole("button", { name: "Back" }).click();
+  await expect(page).toHaveURL(/\/daily$/);
+  await page.goForward();
   const deleted = page.getByRole("listitem").filter({ hasText: "Deleted Oatmeal, 80 g, on" });
   await expect(deleted).toContainText("Meal Bot");
   await deleted.getByRole("button", { name: "Undo" }).click();
@@ -417,6 +421,11 @@ test("an app's changes are logged, and it or the user can undo them", async ({ p
     .filter({ visible: true })
     .click();
   await expect(page).toHaveURL(/\/changes$/);
+  // Opened directly, with nothing to go back to, Back goes to the Daily page.
+  await page.goto("/changes");
+  await page.getByRole("button", { name: "Back" }).click();
+  await expect(page).toHaveURL(/\/daily$/);
+  await page.goto("/changes");
   const changed = page.getByRole("listitem").filter({ hasText: /Changed Oatmeal on .*: notes/ });
   const [newer, older] = [changed.nth(0), changed.nth(1)];
   await older.getByRole("button", { name: "Undo" }).click();

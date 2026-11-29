@@ -49,6 +49,10 @@ export function Layout() {
     isOpening && location.pathname === "/" ? desiredPath.split(/[?#]/)[0] : location.pathname;
   const currentTab = tabPath.slice(1) || "meals";
 
+  // Pages that aren't one of the tabs stand on their own: no tab bar (none of its tabs
+  // would be the current one) and no passkey offer.
+  const standsAlone = ["/changes", "/connect"].includes(location.pathname);
+
   const handleTabChange = (value: string) => {
     navigate(`/${value}`);
   };
@@ -126,7 +130,7 @@ export function Layout() {
       </header>
 
       <main className="max-w-7xl mx-auto p-1 sm:p-4 lg:p-6">
-        {isAuthenticated ? (
+        {isAuthenticated && !standsAlone ? (
           <Tabs value={currentTab} onValueChange={handleTabChange} className="w-full">
             <TabsList
               data-testid="main-tabs"

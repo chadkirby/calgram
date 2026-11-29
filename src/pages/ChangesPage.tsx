@@ -1,5 +1,7 @@
 import { useMemo, useState } from "react";
 import { useAll } from "jazz-tools/react";
+import { ChevronLeft } from "lucide-react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { DateTime } from "luxon";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -16,6 +18,11 @@ export function ChangesPage() {
   const changes = useMemo(() => (log ? appChanges(log) : undefined), [log]);
   const [note, setNote] = useState<{ group: string; text: string }>();
   const [undoing, setUndoing] = useState<string>();
+  const navigate = useNavigate();
+  // "default" is a page opened directly (a link, a reload), with nowhere in the app to
+  // go back to. The app runs from the home screen, where there is no browser Back.
+  const cameFromApp = useLocation().key !== "default";
+  const back = () => (cameFromApp ? navigate(-1) : navigate("/daily"));
 
   const undo = async (change: AppChange) => {
     setUndoing(change.group);
@@ -47,6 +54,10 @@ export function ChangesPage() {
   return (
     <Card className="max-w-2xl mx-auto mt-2 sm:mt-4">
       <CardHeader>
+        <Button variant="ghost" size="sm" className="-ml-2 w-fit" onClick={back}>
+          <ChevronLeft className="h-4 w-4" />
+          Back
+        </Button>
         <CardTitle>Changes by connected apps</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
