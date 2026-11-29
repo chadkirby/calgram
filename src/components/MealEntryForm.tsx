@@ -24,6 +24,7 @@ import { useAccount } from "@/lib/account";
 import { toMeal, useMeals, type Meal } from "@/lib/data";
 import { CalorieCalculator } from "../utils/CalorieCalculator";
 import { CalorieUnitConverter } from "../utils/CalorieUnitConverter";
+import { measuredMealFields } from "../utils/mealFields";
 import { deriveFoodIntelligence, rankByRecentUse } from "../utils/foodIntelligence";
 import { UnitPreferenceManager } from "../utils/UnitPreferenceManager";
 import { WeightConverter } from "../utils/WeightConverter";
@@ -382,22 +383,14 @@ export function MealEntryForm({
     try {
       const validatedData = validationResult.data;
 
-      // Convert weight to grams for storage and calculations (the field is always positive)
-      const gramsWeighed = WeightConverter.toGrams(
-        Math.abs(validatedData.weightValue),
-        validatedData.weightUnit,
-      );
-
-      // Convert calories per display unit to calories per gram for storage
-      const caloriesPerGram = CalorieUnitConverter.toCaloriesPerGram(
-        validatedData.caloriesPerDisplayValue,
-        validatedData.calorieUnit,
-      );
-
-      // Calculate total calories (always use grams); thrown-out food counts against the day
-      const weightInGrams = sign * gramsWeighed;
-      const mealTotalCalories =
-        sign * CalorieCalculator.calculateMealCalories(gramsWeighed, caloriesPerGram);
+      // Grams, calories per gram and the total; thrown-out food counts against the day.
+      const measured = measuredMealFields({
+        weight: validatedData.weightValue,
+        weightUnit: validatedData.weightUnit,
+        caloriesPerUnit: validatedData.caloriesPerDisplayValue,
+        calorieUnit: validatedData.calorieUnit,
+        thrownOut,
+      });
 
       // Save user's unit preference
       if (profile?.mealWeightUnit !== validatedData.weightUnit) {
@@ -425,12 +418,8 @@ export function MealEntryForm({
         timestamp: isoTimestamp,
         foodName: validatedData.foodName,
         foodCategory: validatedData.foodCategory,
-        caloriesPerGram: caloriesPerGram, // Store as calories per gram
-        caloriesPerDisplayUnit: validatedData.calorieUnit, // Store display unit
-        weightInGrams: weightInGrams, // Store in grams
-        displayUnit: validatedData.weightUnit, // Store display unit
+        ...measured,
         notes: validatedData.notes || "",
-        totalCalories: mealTotalCalories,
       };
 
       const mealEntry = await withSyncErrorHandling(
