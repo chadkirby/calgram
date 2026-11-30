@@ -171,13 +171,19 @@ test("the edit control opens the meal sheet filled in from the prediction", asyn
   await seedRoutine(page);
   await expect(predictedRows(page)).toHaveCount(3);
 
+  // From here it is 6:30 PM. (Launching the app needs the real clock.)
+  await page.clock.setFixedTime(
+    DateTime.now().set({ hour: 18, minute: 30, second: 0, millisecond: 0 }).toJSDate(),
+  );
+
   await page.getByRole("button", { name: "Change kibble before logging" }).last().click();
   const sheet = page.getByRole("dialog", { name: /^Log a meal for / });
   await expect(sheet.getByRole("group", { name: "Food Name" })).toContainText("kibble");
   await expect(sheet.getByRole("group", { name: "Food Category" })).toContainText("Dry food");
   await expect(sheet.getByLabel("Calorie density input")).toHaveValue("3.50");
   await expect(sheet.getByLabel("Meal weight input")).toHaveValue("18");
-  await expect(sheet.getByRole("group", { name: "Time" })).toContainText("19:00");
+  // The time is now, not the predicted 7:00 PM, so only the weight needs changing.
+  await expect(sheet.getByRole("group", { name: "Time" })).toContainText("18:30");
   // The dialog offers saving and closing, with no Clear or Reset.
   await expect(sheet.getByRole("button", { name: /^(Clear|Reset)$/ })).toHaveCount(0);
 
@@ -190,7 +196,7 @@ test("the edit control opens the meal sheet filled in from the prediction", asyn
   await page.keyboard.press("Escape");
   await expect(addSheet).toBeHidden();
 
-  // Saving with a new weight logs the meal at the predicted time.
+  // Saving with a new weight logs the meal now.
   await page.getByRole("button", { name: "Change kibble before logging" }).last().click();
   await sheet.getByLabel("Meal weight input").click();
   await sheet.getByLabel("Meal weight input").fill("20");
@@ -198,7 +204,7 @@ test("the edit control opens the meal sheet filled in from the prediction", asyn
   await expect(sheet).toBeHidden();
   const logged = page.getByTestId("meal-entry");
   await expect(logged).toHaveCount(1);
-  await expect(logged).toContainText("7:00 PM");
+  await expect(logged).toContainText("6:30 PM");
   await expect(logged).toContainText("20g");
   await expect(page.getByTestId("daily-total")).toHaveText("70.0");
   expect(await predictedSummary(page)).toEqual(SKELETON.slice(0, 2));
@@ -208,6 +214,12 @@ test("a prediction saved from the sheet at a far-off time doesn't come back", as
   await startNewAccount(page);
   await seedRoutine(page);
   await expect(predictedRows(page)).toHaveCount(3);
+
+  // The sheet opens at the current time; from here that is noon, so 21 in the hour
+  // picker makes 9:00 PM. (Launching the app needs the real clock.)
+  await page.clock.setFixedTime(
+    DateTime.now().set({ hour: 12, minute: 0, second: 0, millisecond: 0 }).toJSDate(),
+  );
 
   // The 1:00 PM kibble, saved as 9:00 PM: more than two hours from its own slot, and
   // within two hours of the 7:00 PM one.

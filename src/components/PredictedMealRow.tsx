@@ -9,7 +9,7 @@ interface PredictedMealRowProps {
   preferredUnit: MealWeightUnit;
   /** Log the meal as predicted, at the current time. */
   onAccept: () => void;
-  /** Open the meal sheet with the prediction filled in. */
+  /** Open the meal sheet with the prediction filled in, at the current time. */
   onEdit: () => void;
   /** Hide the prediction for the rest of the day. */
   onDismiss: () => void;

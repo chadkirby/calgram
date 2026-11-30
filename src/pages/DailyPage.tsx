@@ -418,7 +418,14 @@ function DailyPageContent() {
                             meal={slot}
                             preferredUnit={UnitPreferenceManager.getMealWeightUnit(profile)}
                             onAccept={() => void accept(slot)}
-                            onEdit={() => setEditingPrediction(slot)}
+                            onEdit={() =>
+                              // The sheet starts at the time it was opened, not the
+                              // predicted time, so only the weight needs changing.
+                              setEditingPrediction({
+                                ...slot,
+                                timestamp: DateTime.now().toISO() ?? slot.timestamp,
+                              })
+                            }
                             onDismiss={() => dismiss(slot)}
                           />
                         </Fragment>
