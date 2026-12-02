@@ -39,7 +39,7 @@
     "cojson": "0.15.13",
     "cojson-transport-ws": "0.15.13",
     "jazz-classic": "npm:jazz-tools@0.15.13",
-    "jazz-tools": "2.0.0-beta.5",
+    "jazz-tools": "2.0.0-beta.7",
     "lucide-react": "^1.79.0",
     "luxon": "^3.7.2",
     "react": "19.3.1",
