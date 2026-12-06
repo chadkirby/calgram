@@ -38,7 +38,12 @@ import { UnitPreferenceManager } from "../utils/UnitPreferenceManager";
 import { app } from "../../jazz/jazz.generated";
 import { useAccount } from "@/lib/account";
 import { useMealsIncludingDay, type Meal } from "@/lib/data";
-import { nearestSlot, usePredictedMeals, type PredictedMeal } from "@/lib/predictedMeals";
+import {
+  editTimestamp,
+  nearestSlot,
+  usePredictedMeals,
+  type PredictedMeal,
+} from "@/lib/predictedMeals";
 import { useOnReturnAfterAway } from "@/hooks/useOnReturnAfterAway";
 
 /**
@@ -419,11 +424,9 @@ function DailyPageContent() {
                             preferredUnit={UnitPreferenceManager.getMealWeightUnit(profile)}
                             onAccept={() => void accept(slot)}
                             onEdit={() =>
-                              // The sheet starts at the time it was opened, not the
-                              // predicted time, so only the weight needs changing.
                               setEditingPrediction({
                                 ...slot,
-                                timestamp: DateTime.now().toISO() ?? slot.timestamp,
+                                timestamp: editTimestamp(slot, DateTime.now()),
                               })
                             }
                             onDismiss={() => dismiss(slot)}

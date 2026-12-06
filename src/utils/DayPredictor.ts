@@ -19,7 +19,7 @@ export interface PredictedSlot {
   foodName: string;
   /** Typical time of day, in minutes since midnight, on a five-minute step. */
   minutes: number;
-  /** Typical weight, to a tenth of a gram. */
+  /** Typical weight: one that was logged, unrounded. */
   weightInGrams: number;
 }
 
@@ -39,6 +39,14 @@ export function wallClock(timestamp: string): { day: string; minutes: number } |
   if (!day) return null;
   if (dt.hour === 0 && dt.minute === 0 && dt.second === 0 && dt.millisecond === 0) return null;
   return { day, minutes: dt.hour * 60 + dt.minute };
+}
+
+/**
+ * The middle value, or the lower of the two middle values for an even count: always one
+ * of `values`, so a predicted weight is one that was actually logged.
+ */
+function lowerMedian(values: number[]): number {
+  return values.toSorted((a, b) => a - b)[(values.length - 1) >> 1];
 }
 
 function median(values: number[]): number {
@@ -145,8 +153,7 @@ export function predictDay(
           24 * 60 - 5,
           Math.round(median(cluster.map((serving) => serving.minutes)) / 5) * 5,
         ),
-        weightInGrams:
-          Math.round(median(cluster.map((serving) => serving.meal.weightInGrams)) * 10) / 10,
+        weightInGrams: lowerMedian(cluster.map((serving) => serving.meal.weightInGrams)),
       });
     }
   }

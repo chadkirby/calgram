@@ -49,7 +49,8 @@ describe("predictDay", () => {
       .filter(logged);
 
     expect(summary(predictDay(meals, NOW))).toEqual([
-      "kibble 14:00 9.5",
+      // Five days of 9 and five of 10: a weight that was logged, never 9.5.
+      "kibble 14:00 9",
       "kibble 18:30 18",
       "kibble 21:55 6",
     ]);
@@ -168,14 +169,22 @@ describe("predictDay", () => {
     expect(predictDay(meals.toReversed(), NOW)).toEqual(predictDay(meals, NOW));
   });
 
-  it("rounds a slot's time to five minutes and its weight to a tenth of a gram", () => {
+  it("rounds a slot's time to five minutes and leaves its logged weight as it was", () => {
     const meals = lastDays(10).map((d) =>
-      at(d, d % 2 ? "11:12" : "11:14", "raw", d % 2 ? 9.2 : 9.3),
+      at(d, d % 2 ? "11:12" : "11:14", "raw", d % 2 ? 9.23 : 9.34),
     );
 
     const [slot] = predictDay(meals, NOW);
     expect(slot.minutes).toBe(11 * 60 + 15);
-    expect(slot.weightInGrams).toBe(9.3);
+    expect(slot.weightInGrams).toBe(9.23);
+  });
+
+  it("predicts a weight that was logged, the lower middle one for an even count", () => {
+    // Sorted, 8 8 8 9 9 11 11 12 12 12: the plain median, 10, was never logged.
+    const weights = [8, 12, 9, 11, 12, 8, 12, 9, 11, 8];
+    const meals = lastDays(10).map((d, i) => at(d, "09:00", "raw", weights[i]));
+
+    expect(predictDay(meals, NOW)[0].weightInGrams).toBe(9);
   });
 
   it("reads each meal's time in the offset it was written with", () => {

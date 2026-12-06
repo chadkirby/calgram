@@ -612,6 +612,8 @@ export function MealEntryForm({
             className="w-full max-w-[300px] rounded-xl border-2 bg-background pr-2 focus-within:ring-[3px] focus-within:ring-ring/40 focus-within:ring-offset-0"
             inputClassName="h-24 pl-16 text-center focus:placeholder:text-transparent text-[56px] font-bold leading-none tracking-tight tabular-nums md:text-[56px] [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
             aria-label="Meal weight input"
+            // A predicted weight is often a little off: typing replaces it.
+            selectUntilEdited={!!prefill}
           />
           {(errors.weightValue || errors.weightUnit) && (
             <p className="text-sm text-destructive">{errors.weightValue || errors.weightUnit}</p>

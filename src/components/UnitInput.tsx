@@ -63,6 +63,11 @@ interface UnitInputProps<T extends string> {
   max?: number;
   labelSuffix?: string; // e.g., "weight unit" or "calorie unit"
   convertValue?: (value: number, fromUnit: T, toUnit: T) => number; // Optional conversion function
+  /**
+   * Select the whole number whenever the field is focused, until it is changed, so typing
+   * replaces it. Once changed, focusing places the caret as usual.
+   */
+  selectUntilEdited?: boolean;
 }
 
 function roundForDisplay(amount: number): string {
@@ -91,6 +96,7 @@ export function UnitInput<T extends string>({
   max,
   labelSuffix = "unit",
   convertValue,
+  selectUntilEdited = false,
 }: UnitInputProps<T>) {
   // Track the displayed value separately from the prop value to handle conversion smoothly
   const [displayValue, setDisplayValue] = React.useState<string>(() =>
@@ -114,9 +120,40 @@ export function UnitInput<T extends string>({
     }
   }
 
+  const inputRef = React.useRef<HTMLInputElement>(null);
+  // True until the number is changed: while it is, focusing or tapping the field selects it.
+  const untouched = React.useRef(selectUntilEdited);
+
+  // Select the number now, and again a moment later: iOS places the caret for a tap after
+  // the focus and mouse events, which would undo a selection made only now.
+  const selectAll = React.useCallback(() => {
+    const input = inputRef.current;
+    if (!input) return () => {};
+    input.select();
+    const timer = setTimeout(() => {
+      if (untouched.current && document.activeElement === input) input.select();
+    }, 50);
+    return () => clearTimeout(timer);
+  }, []);
+
+  // Select after the focus re-render: showing the un-rounded value would drop a selection
+  // made in the focus handler itself.
+  React.useLayoutEffect(() => {
+    if (isEditing && untouched.current) return selectAll();
+  }, [isEditing, selectAll]);
+
+  // A click places the caret on mouseup, undoing the selection. A tap on a field that is
+  // already focused fires no focus event, so it selects here too.
+  const handleMouseUp = (e: React.MouseEvent<HTMLInputElement>) => {
+    if (!untouched.current) return;
+    e.preventDefault();
+    selectAll();
+  };
+
   // Handle input value changes
   const handleValueChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const inputValue = e.target.value;
+    untouched.current = false;
 
     // While editing, preserve raw input without rounding so users can type freely
     setDisplayValue(inputValue);
@@ -216,8 +253,10 @@ export function UnitInput<T extends string>({
         placeholder={placeholder}
         value={displayValue}
         onChange={handleValueChange}
+        ref={inputRef}
         onFocus={handleFocus}
         onBlur={handleBlur}
+        onMouseUp={handleMouseUp}
         disabled={disabled}
         inputMode={inputMode}
         aria-label={ariaLabel || `${labelSuffix} input in ${unitLabel}`}

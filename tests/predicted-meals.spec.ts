@@ -198,8 +198,13 @@ test("the edit control opens the meal sheet filled in from the prediction", asyn
 
   // Saving with a new weight logs the meal now.
   await page.getByRole("button", { name: "Change kibble before logging" }).last().click();
+  // The predicted weight is selected whenever the field is focused, so typing replaces
+  // it, even after the field was left once untouched.
   await sheet.getByLabel("Meal weight input").click();
-  await sheet.getByLabel("Meal weight input").fill("20");
+  await sheet.getByRole("tab", { name: "Eaten" }).click();
+  await sheet.getByLabel("Meal weight input").click();
+  await page.keyboard.type("20");
+  await expect(sheet.getByLabel("Meal weight input")).toHaveValue("20");
   await sheet.getByRole("button", { name: "Log Meal" }).click();
   await expect(sheet).toBeHidden();
   const logged = page.getByTestId("meal-entry");
