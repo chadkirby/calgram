@@ -15,6 +15,9 @@ const DOUBLE_TAP_MS = 400;
 /** A logged meal clears a predicted slot of the same food at most this far from it. */
 const CLEAR_WITHIN_MINUTES = 120;
 
+/** Editing a prediction starts at the predicted time when that is more than this long ago. */
+const EDIT_AT_NOW_WITHIN_MINUTES = 120;
+
 /**
  * A predicted slot the owner dealt with today on this device: accepted as the meal
  * `mealId`, or dismissed when there is none. It names its slot by food and time, not by
@@ -124,6 +127,16 @@ export function nearestSlot<S extends PredictedSlot>(
     }
   }
   return nearest;
+}
+
+/**
+ * When the meal sheet for `slot` starts: at the predicted time when that is more than two
+ * hours ago, since the meal is being filled in after the fact; otherwise now.
+ */
+export function editTimestamp(slot: Pick<PredictedMeal, "timestamp">, now: DateTime): string {
+  const ago = now.diff(DateTime.fromISO(slot.timestamp), "minutes").minutes;
+  if (ago > EDIT_AT_NOW_WITHIN_MINUTES) return slot.timestamp;
+  return now.toISO() ?? slot.timestamp;
 }
 
 /** A handled list without the entry for a meal that no longer exists. */

@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Meal } from "../data";
 import {
   computePredictedMeals,
+  editTimestamp,
   forgetMeal,
   nearestSlot,
   readHandled,
@@ -114,6 +115,30 @@ describe("showingSlots: accepted and dismissed slots", () => {
       { food: "kibble", minutes: 18 * 60 + 30 },
     ];
     expect(showingSlots(KIBBLE, [], handled)).toHaveLength(1);
+  });
+});
+
+/** A predicted slot today at a wall-clock time. */
+const at = (time: string) => ({ timestamp: `${TODAY}T${time}:00.000-08:00` });
+
+describe("editTimestamp", () => {
+  const now = NOW; // 6:00 PM
+
+  it("starts at the current time within two hours of the prediction", () => {
+    expect(editTimestamp(at("17:00"), now)).toBe(now.toISO());
+    expect(editTimestamp(at("19:30"), now)).toBe(now.toISO());
+    // Exactly two hours ago counts as within.
+    expect(editTimestamp(at("16:00"), now)).toBe(now.toISO());
+  });
+
+  it("starts at the predicted time when that is more than two hours ago", () => {
+    expect(editTimestamp(at("07:00"), now).slice(11, 16)).toBe("07:00");
+    expect(editTimestamp(at("15:59"), now).slice(11, 16)).toBe("15:59");
+  });
+
+  it("starts at the current time for a prediction still to come, however far off", () => {
+    expect(editTimestamp(at("20:01"), now)).toBe(now.toISO());
+    expect(editTimestamp(at("23:00"), now)).toBe(now.toISO());
   });
 });
 

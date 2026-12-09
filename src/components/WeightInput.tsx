@@ -33,6 +33,8 @@ interface WeightInputProps {
   step?: string;
   min?: number;
   max?: number;
+  /** Select the number whenever the field is focused, until it is changed. */
+  selectUntilEdited?: boolean;
 }
 
 export function WeightInput({
@@ -52,6 +54,7 @@ export function WeightInput({
   step = "0.1",
   min,
   max,
+  selectUntilEdited,
 }: WeightInputProps) {
   // Filter unit configs to only include available units
   const filteredUnits = WEIGHT_UNIT_CONFIGS.filter((config) =>
@@ -78,6 +81,7 @@ export function WeightInput({
       max={max}
       labelSuffix="weight unit"
       convertValue={convertWeight}
+      selectUntilEdited={selectUntilEdited}
     />
   );
 }
