@@ -7,7 +7,8 @@ export async function startNewAccount(page: Page, firstName = "Tester") {
   await page.getByRole("button", { name: "Start", exact: true }).click();
   await page.getByLabel("First name").fill(firstName);
   await page.getByRole("button", { name: "Continue" }).click();
-  await expect(page).toHaveURL(/\/daily$/);
+  // Jazz asks the server two things first, and goes ahead without an answer after 5 s each.
+  await expect(page).toHaveURL(/\/daily$/, { timeout: 15_000 });
   await expect(page.getByTestId("main-tabs")).toBeVisible();
 }
 
