@@ -15,6 +15,15 @@ const PUBLIC_FILES = [
 const SKIP_CHUNK = /^classicReader\b/;
 
 /**
+ * Jazz's Wasm engine comes in two builds, and it loads one: the "plain" one unless the
+ * schema uses end-to-end encryption, which this app's doesn't. Both are in the bundle, so
+ * leave the full one (6 MB gzipped) out. If the schema ever gets encryption, swap these,
+ * or the installed app won't open offline (a test checks the schema for it).
+ */
+const SKIP_WASM = /(^|\/)jazz_wasm(_bg)?-/;
+const NEEDED_WASM = /(^|\/)jazz_wasm_plain_bg-/;
+
+/**
  * Writes `sw.js` into the client build: a service worker that precaches what the app
  * needs to start (the page, the entry chunk and everything it loads, including Jazz's
  * worker and wasm), so a launch needs no network. The cache name is a hash of those
@@ -34,7 +43,7 @@ export function serviceWorker(): Plugin {
         files.clear();
         const visit = (fileName: string) => {
           const item = bundle[fileName];
-          if (!item || files.has(fileName)) return;
+          if (!item || files.has(fileName) || SKIP_WASM.test(fileName)) return;
           if (item.type === "chunk" && SKIP_CHUNK.test(item.name)) return;
           files.add(fileName);
           if (item.type === "chunk") {
@@ -58,6 +67,12 @@ export function serviceWorker(): Plugin {
         visit("index.html");
         for (const item of Object.values(bundle)) {
           if (item.type === "chunk" && item.isEntry) visit(item.fileName);
+        }
+        const wasm = [...files].filter((file) => file.endsWith(".wasm"));
+        if (wasm.length !== 1 || !NEEDED_WASM.test(wasm[0]!)) {
+          this.error(
+            `The service worker should precache just Jazz's plain Wasm engine, not: ${wasm.join(", ") || "none"}. See SKIP_WASM and NEEDED_WASM.`,
+          );
         }
         // The page is precached as "/".
         files.delete("index.html");

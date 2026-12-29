@@ -1,7 +1,7 @@
-import type { Db, Jazz } from "jazz-tools/backend";
+import { RequestAuthenticationError, type Db, type Jazz } from "jazz-tools/backend";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { app } from "../../../jazz/jazz.generated";
-import { connectorAccounts } from "../account";
+import { connectorAccounts, provenAccount } from "../account";
 
 const ACCOUNT = "account-1";
 
@@ -75,5 +75,33 @@ describe("withDb", () => {
     const own = query.where({ "$createdBy.account": ACCOUNT });
     expect(own).not.toEqual(query);
     expect(queries).toEqual([own, own, own, own]);
+  });
+});
+
+const sessionFor = (answer: () => Promise<{ user: string } | null>) =>
+  ({ sessionFor: answer }) as unknown as Jazz;
+
+describe("provenAccount and isLinked", () => {
+  const outage = new Error("the core is down");
+  const request = new Request("https://app.test/api/connector/approve");
+
+  it("name the account Jazz names", async () => {
+    const jazz = sessionFor(async () => ({ user: ACCOUNT }));
+    expect(await provenAccount(jazz, request)).toBe(ACCOUNT);
+    expect(await connectorAccounts(() => jazz).isLinked(ACCOUNT)).toBe(true);
+  });
+
+  it("say no when Jazz names no one, or refuses the proof", async () => {
+    const none = sessionFor(async () => null);
+    expect(await provenAccount(none, request)).toBeNull();
+    expect(await connectorAccounts(() => none).isLinked(ACCOUNT)).toBe(false);
+    const refuses = sessionFor(() => Promise.reject(new RequestAuthenticationError("expired")));
+    expect(await provenAccount(refuses, request)).toBeNull();
+  });
+
+  it("don't take an outage for a no", async () => {
+    const down = sessionFor(() => Promise.reject(outage));
+    await expect(provenAccount(down, request)).rejects.toBe(outage);
+    await expect(connectorAccounts(() => down).isLinked(ACCOUNT)).rejects.toBe(outage);
   });
 });

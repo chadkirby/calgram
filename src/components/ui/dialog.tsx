@@ -53,10 +53,26 @@ const stopEditableKeyPropagation: React.KeyboardEventHandler<HTMLDivElement> = (
   }
 };
 
+/**
+ * For a modal dialog's `onPointerDownOutside`. While a dialog is open its overlay covers
+ * the page, so a press that lands on anything else comes as the dialog fades out, just
+ * after the overlay has gone. Radix would still take it as "close", after the click it
+ * belongs to: pressing the dialog's own trigger right then opened it and closed it again.
+ */
+const closeOnlyFromOverlay: NonNullable<
+  React.ComponentProps<typeof DialogPrimitive.Content>["onPointerDownOutside"]
+> = (event) => {
+  const { target } = event.detail.originalEvent;
+  if (!(target instanceof Element && target.closest('[data-slot="dialog-overlay"]'))) {
+    event.preventDefault();
+  }
+};
+
 function DialogContent({
   className,
   children,
   showCloseButton = true,
+  onPointerDownOutside,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean;
@@ -71,6 +87,10 @@ function DialogContent({
           className,
         )}
         onKeyDown={stopEditableKeyPropagation}
+        onPointerDownOutside={(event) => {
+          onPointerDownOutside?.(event);
+          closeOnlyFromOverlay(event);
+        }}
         {...props}
       >
         {children}
@@ -132,6 +152,7 @@ function DialogDescription({
 }
 
 export {
+  closeOnlyFromOverlay,
   Dialog,
   DialogClose,
   DialogContent,

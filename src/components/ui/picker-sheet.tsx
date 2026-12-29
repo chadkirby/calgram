@@ -3,6 +3,7 @@ import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { Check, ChevronsUpDown, Plus, Search, XIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { closeOnlyFromOverlay, DialogOverlay } from "@/components/ui/dialog";
 
 interface PickerSheetProps {
   value?: string;
@@ -94,9 +95,10 @@ export function PickerSheet({
         </Button>
       </DialogPrimitive.Trigger>
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className="data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 fixed inset-0 z-50 bg-black/50" />
+        <DialogOverlay />
         <DialogPrimitive.Content
           ref={contentRef}
+          onPointerDownOutside={closeOnlyFromOverlay}
           // Focus the sheet itself, not the search field, so the on-screen keyboard
           // stays down while focus still moves into the dialog.
           onOpenAutoFocus={(event) => {

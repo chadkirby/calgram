@@ -640,6 +640,47 @@ test("an account can connect a second app, and each is listed", async ({ page })
   expect((await rpc(page.request, second.token, "tools/list", {})).status).toBe(200);
 });
 
+test("a connection link that can't be checked isn't called invalid", async ({ page }) => {
+  await startNewAccount(page);
+  await page.route("**/api/connector/request", (route) =>
+    route.fulfill({ status: 503, json: { error: "unavailable" } }),
+  );
+  await page.goto("/connect?client_id=any");
+  await expect(page.getByText("Couldn't open this connection link")).toBeVisible();
+
+  await page.unroute("**/api/connector/request");
+  await page.route("**/api/connector/request", (route) => route.abort());
+  await page.reload();
+  await expect(page.getByText("Sammygram couldn't be reached")).toBeVisible();
+});
+
+test("a new connection link never shows under the last one's app", async ({ page }) => {
+  await startNewAccount(page);
+  const second = Promise.withResolvers<void>();
+  await page.route("**/api/connector/request", async (route) => {
+    const isSecond = route.request().postData()!.includes("second");
+    if (isSecond) await second.promise;
+    await route.fulfill({
+      json: {
+        clientName: isSecond ? "Second App" : "First App",
+        redirectHost: "agent.example",
+        denyUrl: REDIRECT,
+      },
+    });
+  });
+  await page.goto("/connect?client_id=first");
+  await expect(page.getByText("Connect First App to Sammygram?")).toBeVisible();
+
+  // Within the page, as its router does it: no reload.
+  await page.evaluate(() => {
+    window.history.pushState(null, "", "/connect?client_id=second");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  });
+  await expect(page.getByRole("button", { name: "Allow" })).toBeHidden();
+  second.resolve();
+  await expect(page.getByText("Connect Second App to Sammygram?")).toBeVisible();
+});
+
 test("a connection link that isn't a real request says so", async ({ page }) => {
   await startNewAccount(page);
   await page.goto(
