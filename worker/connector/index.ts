@@ -224,7 +224,12 @@ export function connector(env: Env, jazz: () => Jazz, accounts: ConnectorAccount
       pathname.startsWith(API) || isResource(pathname) || isAuthorization(pathname),
     async fetch(request) {
       const url = new URL(request.url);
-      if (url.pathname.startsWith(API)) return api(request, url);
+      if (url.pathname.startsWith(API)) {
+        return api(request, url).catch((error: unknown) => {
+          console.error("Connector request failed:", url.pathname, error);
+          return json({ error: "unavailable" }, 503);
+        });
+      }
       const { authorization, resourceServer } = at(url.origin);
       // The OAuth library sets `props` and `auth` on the context it is handed, and
       // nothing else: a fresh one per request, as this code runs with no ExecutionContext.

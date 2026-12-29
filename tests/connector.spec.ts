@@ -640,6 +640,15 @@ test("an account can connect a second app, and each is listed", async ({ page })
   expect((await rpc(page.request, second.token, "tools/list", {})).status).toBe(200);
 });
 
+test("a connection link that can't be checked isn't called invalid", async ({ page }) => {
+  await startNewAccount(page);
+  await page.route("**/api/connector/request", (route) =>
+    route.fulfill({ status: 503, json: { error: "unavailable" } }),
+  );
+  await page.goto("/connect?client_id=any");
+  await expect(page.getByText("Couldn't open this connection link")).toBeVisible();
+});
+
 test("a connection link that isn't a real request says so", async ({ page }) => {
   await startNewAccount(page);
   await page.goto(

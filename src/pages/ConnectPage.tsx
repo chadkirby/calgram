@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   approveConnection,
+  ConnectorError,
   describeConnectionRequest,
   type ConnectionRequest,
 } from "@/lib/connector";
@@ -16,7 +17,7 @@ import {
 export function ConnectPage() {
   const { search } = useLocation();
   const navigate = useNavigate();
-  const [request, setRequest] = useState<ConnectionRequest | "invalid">();
+  const [request, setRequest] = useState<ConnectionRequest | "invalid" | "unreachable">();
   const [allowing, setAllowing] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -24,7 +25,11 @@ export function ConnectPage() {
     let live = true;
     describeConnectionRequest(search).then(
       (described) => live && setRequest(described),
-      () => live && setRequest("invalid"),
+      (error: unknown) => {
+        console.error("Reading the connection link failed:", error);
+        const invalid = error instanceof ConnectorError && error.code === "invalid_request";
+        if (live) setRequest(invalid ? "invalid" : "unreachable");
+      },
     );
     return () => {
       live = false;
@@ -33,15 +38,21 @@ export function ConnectPage() {
 
   if (request === undefined) return null;
 
-  if (request === "invalid") {
+  if (request === "invalid" || request === "unreachable") {
     return (
       <Card className="max-w-md mx-auto mt-6">
         <CardHeader>
-          <CardTitle>This connection link isn't valid</CardTitle>
+          <CardTitle>
+            {request === "invalid"
+              ? "This connection link isn't valid"
+              : "Couldn't open this connection link"}
+          </CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
           <p className="text-sm text-muted-foreground">
-            It may have expired. Start again from the app you want to connect.
+            {request === "invalid"
+              ? "It may have expired. Start again from the app you want to connect."
+              : "Sammygram couldn't be reached. Check your internet connection and reload this page."}
           </p>
           <Button variant="outline" onClick={() => navigate("/")}>
             Back to Sammygram

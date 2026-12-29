@@ -19,6 +19,7 @@
 // their extra identity (Jazz has no unlink), which nothing will name any more.
 import {
   acceptDeviceAccounts,
+  isRequestAuthenticationError,
   type createJazz,
   type Db,
   type Jazz,
@@ -83,14 +84,26 @@ export interface ConnectorAccounts {
    * (`code: "no_account"`) if the account was never linked.
    */
   withDb<T>(accountId: string, use: (db: Db) => Promise<T>): Promise<T>;
-  /** Whether `accountId`'s connector identity opens that account. */
+  /**
+   * Whether `accountId`'s connector identity opens that account. Throws if Jazz couldn't
+   * say (an outage, say): that isn't a "no", which sends the page off to link again.
+   */
   isLinked(accountId: string): Promise<boolean>;
 }
 
-/** The account whose device proof `request` carries as its bearer, or null. */
+/**
+ * The account whose device proof `request` carries as its bearer, or null if it carries
+ * none that holds. Throws if Jazz couldn't check it (an outage, say).
+ */
 export const provenAccount = async (jazz: Jazz, request: Request): Promise<string | null> => {
-  const session = await jazz.sessionFor(request, { deviceAccounts: true }).catch(() => null);
-  return session?.user ?? null;
+  try {
+    const session = await jazz.sessionFor(request, { deviceAccounts: true });
+    return session?.user ?? null;
+  } catch (error) {
+    // The proof is invalid, expired or revoked.
+    if (isRequestAuthenticationError(error)) return null;
+    throw error;
+  }
 };
 
 /** `jazz` is read late: `createJazz` needs `authenticate` before it exists. */
@@ -132,9 +145,8 @@ export function connectorAccounts(jazz: () => Jazz): ConnectorAccounts {
       }
     },
     async isLinked(accountId) {
-      const session = await jazz()
-        .sessionFor(actingAs(accountId))
-        .catch(() => null);
+      // Null when it was never linked.
+      const session = await jazz().sessionFor(actingAs(accountId));
       return session?.user === accountId;
     },
   };
