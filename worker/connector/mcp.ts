@@ -4,6 +4,7 @@ import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
 import type { Db } from "jazz-tools/backend";
 import { z } from "zod";
 import { bodyWeightUnits, calorieUnits, mealWeightUnits } from "../../src/schema";
+import type { ConnectorAccounts } from "./account";
 import {
   addMeal,
   addWeighIn,
@@ -78,7 +79,7 @@ function failureText(error: unknown): string {
   if (code === "no_account") {
     return "This connection is no longer linked to a Sammygram account. Ask the user to disconnect it in Sammygram's Settings and connect again.";
   }
-  // The write is still queued and may yet be saved: a blind retry could log it twice.
+  // The write may have reached the server all the same: a blind retry could log it twice.
   if (name === "WriteWaitTimeoutError") {
     return "Sammygram didn't confirm that change in time, and it may still be saved. Check with list_meals or list_weigh_ins before trying again, so it isn't entered twice.";
   }
@@ -102,11 +103,12 @@ async function answer(run: () => Promise<Record<string, unknown>>) {
   }
 }
 
-/** The MCP endpoint. `db` opens the database of the account a request's token is for. */
-export function connectorMcp(db: (accountId: string) => Promise<Db>) {
+/** The MCP endpoint. `withDb` runs a tool on the database of the account a request's token is for. */
+export function connectorMcp(withDb: ConnectorAccounts["withDb"]) {
   const handler = createMcpHandler(({ authInfo }) => {
     const accountId = String(authInfo?.extra?.accountId ?? "");
-    const open = () => db(accountId);
+    const onDb = (run: (db: Db) => Promise<Record<string, unknown>>) =>
+      answer(() => withDb(accountId, run));
     const who = {
       app: String(authInfo?.extra?.app ?? "An app"),
       clientId: authInfo?.clientId ?? "",
@@ -127,7 +129,7 @@ export function connectorMcp(db: (accountId: string) => Promise<Db>) {
         inputSchema: z.object(range),
         annotations: read,
       },
-      (args) => answer(async () => listMeals(await open(), args)),
+      (args) => onDb((db) => listMeals(db, args)),
     );
     server.registerTool(
       "daily_totals",
@@ -138,7 +140,7 @@ export function connectorMcp(db: (accountId: string) => Promise<Db>) {
         inputSchema: z.object(range),
         annotations: read,
       },
-      (args) => answer(async () => dailyTotals(await open(), args)),
+      (args) => onDb((db) => dailyTotals(db, args)),
     );
     server.registerTool(
       "find_foods",
@@ -151,7 +153,7 @@ export function connectorMcp(db: (accountId: string) => Promise<Db>) {
         }),
         annotations: read,
       },
-      (args) => answer(async () => findFoods(await open(), args)),
+      (args) => onDb((db) => findFoods(db, args)),
     );
     server.registerTool(
       "add_meal",
@@ -172,7 +174,7 @@ export function connectorMcp(db: (accountId: string) => Promise<Db>) {
         }),
         annotations: write,
       },
-      (args) => answer(async () => addMeal(await open(), args, who)),
+      (args) => onDb((db) => addMeal(db, args, who)),
     );
     server.registerTool(
       "update_meal",
@@ -186,7 +188,7 @@ export function connectorMcp(db: (accountId: string) => Promise<Db>) {
         }),
         annotations: { ...write, idempotentHint: true },
       },
-      (args) => answer(async () => updateMeal(await open(), args, who)),
+      (args) => onDb((db) => updateMeal(db, args, who)),
     );
     server.registerTool(
       "list_weigh_ins",
@@ -196,7 +198,7 @@ export function connectorMcp(db: (accountId: string) => Promise<Db>) {
         inputSchema: z.object({ from: dayText.optional(), to: dayText.optional() }),
         annotations: read,
       },
-      (args) => answer(async () => listWeighIns(await open(), args)),
+      (args) => onDb((db) => listWeighIns(db, args)),
     );
     server.registerTool(
       "add_weigh_in",
@@ -211,7 +213,7 @@ export function connectorMcp(db: (accountId: string) => Promise<Db>) {
         }),
         annotations: write,
       },
-      (args) => answer(async () => addWeighIn(await open(), args, who)),
+      (args) => onDb((db) => addWeighIn(db, args, who)),
     );
     server.registerTool(
       "update_weigh_in",
@@ -224,7 +226,7 @@ export function connectorMcp(db: (accountId: string) => Promise<Db>) {
         }),
         annotations: { ...write, idempotentHint: true },
       },
-      (args) => answer(async () => updateWeighIn(await open(), args, who)),
+      (args) => onDb((db) => updateWeighIn(db, args, who)),
     );
     const remove = { readOnlyHint: false, destructiveHint: true, openWorldHint: false };
     server.registerTool(
@@ -235,7 +237,7 @@ export function connectorMcp(db: (accountId: string) => Promise<Db>) {
         inputSchema: z.object({ id: z.string() }),
         annotations: remove,
       },
-      (args) => answer(async () => deleteMeal(await open(), args, who)),
+      (args) => onDb((db) => deleteMeal(db, args, who)),
     );
     server.registerTool(
       "delete_weigh_in",
@@ -246,7 +248,7 @@ export function connectorMcp(db: (accountId: string) => Promise<Db>) {
         inputSchema: z.object({ id: z.string() }),
         annotations: remove,
       },
-      (args) => answer(async () => deleteWeighIn(await open(), args, who)),
+      (args) => onDb((db) => deleteWeighIn(db, args, who)),
     );
 
     const rename = {
@@ -265,7 +267,7 @@ export function connectorMcp(db: (accountId: string) => Promise<Db>) {
         inputSchema: z.object(rename),
         annotations: read,
       },
-      (args) => answer(async () => previewRename(await open(), args)),
+      (args) => onDb((db) => previewRename(db, args)),
     );
     server.registerTool(
       "apply_rename",
@@ -281,7 +283,7 @@ export function connectorMcp(db: (accountId: string) => Promise<Db>) {
         }),
         annotations: remove,
       },
-      (args) => answer(async () => applyRename(await open(), args, who)),
+      (args) => onDb((db) => applyRename(db, args, who)),
     );
     server.registerTool(
       "undo_last_change",
@@ -292,7 +294,7 @@ export function connectorMcp(db: (accountId: string) => Promise<Db>) {
         inputSchema: z.object({}),
         annotations: write,
       },
-      () => answer(async () => undoLastChange(await open(), who)),
+      () => onDb((db) => undoLastChange(db, who)),
     );
     return server;
   });
