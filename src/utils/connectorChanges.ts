@@ -159,18 +159,27 @@ interface JazzLike {
   restore(table: unknown, id: string, data: unknown): unknown;
 }
 
+interface EntryQuery {
+  includeDeleted(): { select(...columns: ("*" | "$deletedAt")[]): unknown };
+}
+
 /** `UndoDb` over a Jazz database or transaction and the app's two entry tables. */
 export function jazzUndoDb(
   db: unknown,
-  tables: Record<Table, { where(filter: { id: { in: string[] } }): unknown }>,
+  tables: Record<Table, { where(filter: { id: { in: string[] } }): EntryQuery }>,
 ): UndoDb {
   const jazz = db as JazzLike;
   return {
     read: async (table, ids) => {
-      const rows = (await jazz.all(tables[table].where({ id: { in: ids } }))) as (Columns & {
-        id: string;
-      })[];
-      return new Map(rows.map((row) => [row.id, row]));
+      // Deleted rows are read too, then left out: Jazz only restores a row this client
+      // has read.
+      const rows = (await jazz.all(
+        tables[table]
+          .where({ id: { in: ids } })
+          .includeDeleted()
+          .select("*", "$deletedAt"),
+      )) as (Columns & { id: string })[];
+      return new Map(rows.filter((row) => row.$deletedAt === null).map((row) => [row.id, row]));
     },
     update: (table, id, columns) => void jazz.update(tables[table], id, columns),
     delete: (table, id) => void jazz.delete(tables[table], id),

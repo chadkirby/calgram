@@ -2,7 +2,7 @@
 // listing connected apps and disconnecting them (Settings). The Worker's side is
 // worker/connector.
 // Jazz's own signer, which it doesn't export: reached through an alias in vite.config.ts.
-import { signChallenge } from "jazz-tools-internal/identity";
+import { signLinkChallenge } from "jazz-tools-internal/sign-in";
 import type { ConnectorChange } from "../../jazz/jazz.generated";
 import type { UndoResult } from "../utils/connectorChanges";
 import { getJazzSession } from "./jazz";
@@ -128,7 +128,9 @@ async function linkConnectorIdentity(): Promise<void> {
   if (!challenge) throw new ConnectorError("link_failed");
   const linked = await post(route, {
     challenge,
-    proof: signChallenge(session.exportDeviceKey(), challenge),
+    // With the kind of key the device proof was made with: post-quantum once the account
+    // has published one, which Jazz may then require.
+    proof: signLinkChallenge(session.exportDeviceKey(), challenge, proof),
     audience,
   });
   if (linked.account !== session.getSnapshot().user?.accountId) {

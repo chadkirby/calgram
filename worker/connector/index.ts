@@ -13,7 +13,7 @@ import {
   type OAuthHelpers,
 } from "@cloudflare/workers-oauth-provider";
 import type { Jazz } from "jazz-tools/backend";
-import type { ConnectorAccounts } from "./account";
+import { provenAccount, type ConnectorAccounts } from "./account";
 import { undoGroup } from "./changes";
 import { connectorMcp } from "./mcp";
 
@@ -81,7 +81,7 @@ export interface Connector {
 }
 
 export function connector(env: Env, jazz: () => Jazz, accounts: ConnectorAccounts): Connector {
-  const mcp = connectorMcp(accounts.dbFor);
+  const mcp = connectorMcp(accounts.withDb);
 
   // The OAuth servers name their own URLs, so there is one pair per origin this Worker
   // is reached at (production, a preview, localhost).
@@ -126,12 +126,6 @@ export function connector(env: Env, jazz: () => Jazz, accounts: ConnectorAccount
     return pair;
   };
 
-  /** The account whose device proof the request carries as its bearer, or null. */
-  const provenAccount = (request: Request) =>
-    jazz()
-      .accountFor(request, { deviceAccounts: true })
-      .catch(() => null);
-
   async function api(request: Request, url: URL): Promise<Response> {
     if (request.method !== "POST") return new Response(null, { status: 405 });
     const { oauth } = at(url.origin);
@@ -158,7 +152,7 @@ export function connector(env: Env, jazz: () => Jazz, accounts: ConnectorAccount
     }
 
     // Everything else acts on one account: the one whose key the caller proves it holds.
-    const accountId = await provenAccount(request);
+    const accountId = await provenAccount(jazz(), request);
     if (!accountId) return json({ error: "signed_out" }, 401);
 
     if (route === "approve") {
@@ -211,12 +205,13 @@ export function connector(env: Env, jazz: () => Jazz, accounts: ConnectorAccount
       if (typeof body.group !== "string") return json({ error: "invalid_request" }, 400);
       // As this account, so only its own log and rows are in reach. Done here rather
       // than in the browser, whose copy of the rows may not have caught up.
-      const result = await undoGroup(await accounts.dbFor(accountId), body.group).catch(
-        (error: unknown) => {
+      const { group } = body;
+      const result = await accounts
+        .withDb(accountId, (db) => undoGroup(db, group))
+        .catch((error: unknown) => {
           console.error("Undoing a change failed:", error);
           return undefined;
-        },
-      );
+        });
       if (result === undefined) return json({ error: "undo_failed" }, 500);
       return result ? json(result) : json({ error: "nothing_to_undo" }, 404);
     }

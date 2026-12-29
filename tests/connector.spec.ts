@@ -439,7 +439,19 @@ test("an app's changes are logged, and it or the user can undo them", async ({ p
   await expect.poll(meals).toEqual([oatmeal]);
 });
 
-test("a rename is previewed, applied as previewed, and undone as one change", async ({ page }) => {
+test("a rename is previewed, applied as previewed, and undone as one change", async ({
+  page,
+  browser,
+}) => {
+  // Another account's meals in the same category: they must not use up this one's limits.
+  const otherContext = await browser.newContext();
+  const otherPage = await otherContext.newPage();
+  await startNewAccount(otherPage, "Other");
+  await addMeal(otherPage, { food: "Nuts", category: "Snacks", grams: 10, caloriesPerUnit: 6 });
+  await addMeal(otherPage, { food: "Crisps", category: "Snacks", grams: 10, caloriesPerUnit: 5 });
+  await otherPage.waitForTimeout(1000); // For the server to have them.
+  await otherContext.close();
+
   await startNewAccount(page);
   const agent = await connectAgent(page);
   const log = (foodName: string, foodCategory: string) =>

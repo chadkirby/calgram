@@ -17,9 +17,9 @@ export default defineConfig({
       // until garden-co/jazz#5500 (see worker/connector/account.ts). A jazz-tools bump
       // that moves the file fails the build here.
       {
-        find: "jazz-tools-internal/identity",
+        find: "jazz-tools-internal/sign-in",
         replacement: fileURLToPath(
-          new URL("./local-first-auth/identity.js", import.meta.resolve("jazz-tools")),
+          new URL("./runtime/local-first-sign-in.js", import.meta.resolve("jazz-tools")),
         ),
       },
       // Drop jazz-tools' bundled Inspector UI from the Worker (see the stub).
