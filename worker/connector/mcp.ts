@@ -79,7 +79,7 @@ function failureText(error: unknown): string {
   if (code === "no_account") {
     return "This connection is no longer linked to a Sammygram account. Ask the user to disconnect it in Sammygram's Settings and connect again.";
   }
-  // The write is still queued and may yet be saved: a blind retry could log it twice.
+  // The write may have reached the server all the same: a blind retry could log it twice.
   if (name === "WriteWaitTimeoutError") {
     return "Sammygram didn't confirm that change in time, and it may still be saved. Check with list_meals or list_weigh_ins before trying again, so it isn't entered twice.";
   }

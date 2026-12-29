@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { MAX_IDS_PER_LOG_ROW, undoChanges, updateSteps, type UndoDb } from "../connectorChanges";
+import { app } from "../../../jazz/jazz.generated";
+import {
+  jazzUndoDb,
+  MAX_IDS_PER_LOG_ROW,
+  undoChanges,
+  updateSteps,
+  type UndoDb,
+} from "../connectorChanges";
 
 type Row = Record<string, string | number | null>;
 
@@ -123,5 +130,36 @@ describe("updateSteps", () => {
     ]);
     expect(steps.flatMap((step) => step.ids)).toEqual(ids);
     expect(JSON.stringify([steps[0]]).length).toBeLessThan(32 * 1024);
+  });
+});
+
+const unused = () => expect.unreachable();
+
+describe("jazzUndoDb", () => {
+  it("reads deleted rows too, which Jazz needs to restore them, but reports only live ones", async () => {
+    const queries: unknown[] = [];
+    const rows = [
+      { ...meal(), id: "live", $deletedAt: null },
+      { ...meal(), id: "gone", $deletedAt: new Date() },
+    ];
+    const db = jazzUndoDb(
+      {
+        all: async (query) => {
+          queries.push(query);
+          return rows as never;
+        },
+        update: unused,
+        delete: unused,
+        restore: unused,
+      },
+      { mealEntries: app.mealEntries, weightEntries: app.weightEntries },
+    );
+
+    expect([...(await db.read("mealEntries", ["live", "gone"])).keys()]).toEqual(["live"]);
+    const expected = app.mealEntries
+      .where({ id: { in: ["live", "gone"] } })
+      .includeDeleted()
+      .select("*", "$deletedAt");
+    expect(queries).toEqual([expected]);
   });
 });

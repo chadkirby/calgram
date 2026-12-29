@@ -1,6 +1,7 @@
 // The log of what connected apps changed (the `connectorChanges` table), and undoing it.
 // The Worker writes the log with each change and does every undo (worker/connector),
 // for an app's undo tool and for the Undo button in Settings alike.
+import type { QueryBuilder } from "jazz-tools";
 import { z } from "zod";
 import { bodyWeightUnits, calorieUnits, mealWeightUnits } from "../schema";
 
@@ -59,6 +60,8 @@ export const ChangeSteps = z.array(ChangeStep);
 
 type Table = "mealEntries" | "weightEntries";
 type Columns = Record<string, string | number | null>;
+/** A row as read, which can hold more than its stored columns. */
+type Row = Readonly<Record<string, unknown>>;
 /** A step as code handles it (the zod types above, without the per-table split). */
 export type ChangeStep =
   | { kind: "add"; table: Table; ids: string[]; after: Columns }
@@ -91,7 +94,7 @@ export function updateSteps(
 /** The reads and writes an undo needs: the Worker's database, the browser's, or a transaction of either. */
 export interface UndoDb {
   /** The current columns of those of `ids` that exist, by id. A deleted row doesn't. */
-  read(table: Table, ids: string[]): Promise<Map<string, Columns>>;
+  read(table: Table, ids: string[]): Promise<Map<string, Row>>;
   update(table: Table, id: string, columns: Columns): void;
   delete(table: Table, id: string): void;
   /** Bring a deleted row back, with its id. */
@@ -109,7 +112,7 @@ const sameValue = (a: unknown, b: unknown) =>
   // Notes: the app writes "" where a row may hold null; they mean the same.
   (a ?? "") === (b ?? "");
 
-const holds = (row: Columns, values: Columns) =>
+const holds = (row: Row, values: Columns) =>
   Object.entries(values).every(([column, value]) => sameValue(row[column], value));
 
 /**
@@ -153,32 +156,33 @@ export async function undoChanges(db: UndoDb, stored: unknown): Promise<UndoResu
 
 /** The parts of a Jazz database (or one of its transactions) an undo uses. */
 interface JazzLike {
-  all(query: unknown): Promise<unknown[]>;
+  all<T>(query: QueryBuilder<T>): Promise<T[]>;
   update(table: unknown, id: string, data: unknown): unknown;
   delete(table: unknown, id: string): unknown;
   restore(table: unknown, id: string, data: unknown): unknown;
 }
 
+type EntryRow = Row & { id: string; $deletedAt: Date | null };
+
 interface EntryQuery {
-  includeDeleted(): { select(...columns: ("*" | "$deletedAt")[]): unknown };
+  includeDeleted(): { select(...columns: ["*", "$deletedAt"]): QueryBuilder<EntryRow> };
 }
 
 /** `UndoDb` over a Jazz database or transaction and the app's two entry tables. */
 export function jazzUndoDb(
-  db: unknown,
+  jazz: JazzLike,
   tables: Record<Table, { where(filter: { id: { in: string[] } }): EntryQuery }>,
 ): UndoDb {
-  const jazz = db as JazzLike;
   return {
     read: async (table, ids) => {
       // Deleted rows are read too, then left out: Jazz only restores a row this client
       // has read.
-      const rows = (await jazz.all(
+      const rows = await jazz.all(
         tables[table]
           .where({ id: { in: ids } })
           .includeDeleted()
           .select("*", "$deletedAt"),
-      )) as (Columns & { id: string })[];
+      );
       return new Map(rows.filter((row) => row.$deletedAt === null).map((row) => [row.id, row]));
     },
     update: (table, id, columns) => void jazz.update(tables[table], id, columns),

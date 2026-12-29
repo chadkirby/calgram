@@ -17,7 +17,13 @@
 // When Jazz can act as a device account by its id, `withDb` does that and the rest of
 // this file, the link routes and src/lib/connector.ts's linking go away. Accounts keep
 // their extra identity (Jazz has no unlink), which nothing will name any more.
-import { acceptDeviceAccounts, type createJazz, type Db, type Jazz } from "jazz-tools/backend";
+import {
+  acceptDeviceAccounts,
+  type createJazz,
+  type Db,
+  type Jazz,
+  type QueryBuilder,
+} from "jazz-tools/backend";
 
 type Authenticate = NonNullable<Parameters<typeof createJazz>[0]["authenticate"]>;
 
@@ -33,23 +39,37 @@ const inSeconds = (seconds: number) => Math.floor(Date.now() / 1000) + seconds;
 const withDeviceProof = (url: string, proof: string) =>
   new Request(url, { method: "POST", headers: { Authorization: `Bearer ${proof}` } });
 
+type Reader = Pick<Db, "all" | "one">;
+
 /**
- * `db` with every `all` and `one` asking only for rows `accountId` created, which are
- * the ones the app's permissions let it read. Jazz (as of 2.0.0-beta.11) has the core
- * answer a backend client's read for everyone's rows and checks the permissions
- * afterwards, here. Without the filter, a `limit` is used up by other accounts' rows
- * before they are dropped, and each new client downloads every account's.
+ * `db` (or a transaction of it) with every `all` and `one` asking only for rows
+ * `accountId` created, which are the ones the app's permissions let it read. Jazz (as of
+ * 2.0.0-beta.11) has the core answer a backend client's read for everyone's rows and
+ * checks the permissions afterwards, here. Without the filter, a `limit` is used up by
+ * other accounts' rows before they are dropped, and each new client downloads every
+ * account's.
  */
-function readingOnly(accountId: string, db: Db): Db {
-  type Query = { where(filter: { "$createdBy.account": string }): never };
-  const own = (query: Query) => query.where({ "$createdBy.account": accountId });
+function readingOnly<T extends Reader>(accountId: string, db: T): T {
+  // Every query builder has `where`; the type `all` and `one` take leaves it out.
+  const own = <Row>(query: QueryBuilder<Row>) =>
+    (
+      query as QueryBuilder<Row> & {
+        where(filter: { "$createdBy.account": string }): QueryBuilder<Row>;
+      }
+    ).where({ "$createdBy.account": accountId });
+  const all: Db["all"] = (query, options) => db.all(own(query), options);
+  const one: Db["one"] = (query, options) => db.one(own(query), options);
   return new Proxy(db, {
     get(target, key) {
-      if (key === "all" || key === "one") {
-        return (query: Query, options?: never) => target[key](own(query), options);
-      }
+      if (key === "all") return all;
+      if (key === "one") return one;
       const value: unknown = Reflect.get(target, key, target);
-      return typeof value === "function" ? value.bind(target) : value;
+      if (typeof value !== "function") return value;
+      if (key === "transaction") {
+        return (run: (tx: Reader) => unknown) =>
+          value.call(target, (tx: Reader) => run(readingOnly(accountId, tx)));
+      }
+      return value.bind(target);
     },
   });
 }
@@ -104,9 +124,9 @@ export function connectorAccounts(jazz: () => Jazz): ConnectorAccounts {
         const db = await client.forUser({ userId: connectorUserId(accountId) });
         return await use(readingOnly(accountId, db));
       } finally {
-        // Every write was already waited for, so a failure here changes nothing about
-        // the outcome, and must not replace it.
-        await client.close().catch((error: unknown) => {
+        // Every write was already waited for, so don't wait again for one that timed out,
+        // and don't let a failure here replace the outcome.
+        await client.close({ timeoutMs: 0 }).catch((error: unknown) => {
           console.warn("Closing the connector's database failed:", error);
         });
       }

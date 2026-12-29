@@ -91,6 +91,8 @@ async function connectAgent(page: Page, name?: string): Promise<Agent> {
   const origin = new URL(test.info().project.use.baseURL!).origin;
   const { clientId, verifier, state, query } = await beginConnecting(request, name);
   query.set("resource", `${origin}/mcp`);
+  // A full page load, so the account signs in the way a returning user's does: with the
+  // Ed25519 proof that `classicalKeys` in worker/index.ts is there to accept.
   await page.goto(`/connect?${query}`);
   const callback = await callbackOf(page, () =>
     page.getByRole("button", { name: "Allow" }).click(),
@@ -443,13 +445,35 @@ test("a rename is previewed, applied as previewed, and undone as one change", as
   page,
   browser,
 }) => {
-  // Another account's meals in the same category: they must not use up this one's limits.
+  // Another account's meals in the same categories, more than one rename reads: they must
+  // not use up this one's limits.
   const otherContext = await browser.newContext();
   const otherPage = await otherContext.newPage();
   await startNewAccount(otherPage, "Other");
-  await addMeal(otherPage, { food: "Nuts", category: "Snacks", grams: 10, caloriesPerUnit: 6 });
-  await addMeal(otherPage, { food: "Crisps", category: "Snacks", grams: 10, caloriesPerUnit: 5 });
-  await otherPage.waitForTimeout(1000); // For the server to have them.
+  const otherData = await openDataCard(otherPage);
+  await importFile(otherPage, {
+    version: "1.2",
+    exportDate: new Date().toISOString(),
+    profile: {},
+    mealEntries: Array.from({ length: 107 }, (_, i) => ({
+      id: `co_zOther${i}`,
+      timestamp: localTimestamp(),
+      foodName: "Nuts",
+      foodCategory: i < 2 ? "Snacks" : "Treats",
+      caloriesPerGram: 6,
+      weightInGrams: 10,
+      totalCalories: 60,
+    })),
+    weightEntries: [],
+  });
+  await expect(otherData.getByRole("alert")).toContainText("Imported 107 meals");
+  const other = await connectAgent(otherPage);
+  // Once the import has reached the server.
+  await expect
+    .poll(async () => (await other.call("list_meals", { from: today() })).meals.length, {
+      timeout: 20_000,
+    })
+    .toBe(107);
   await otherContext.close();
 
   await startNewAccount(page);
