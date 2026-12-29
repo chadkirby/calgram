@@ -7,6 +7,8 @@
 //   device account, and a grant is recorded for that account id.
 // - /mcp: the tools (./mcp.ts), each run as the token's account (./account.ts).
 import {
+  AuthorizationError,
+  CimdFetchError,
   OAuthAuthorizationServer,
   OAuthResourceServer,
   type GrantSummary,
@@ -43,14 +45,23 @@ const json = (body: unknown, status = 200) =>
 
 /**
  * The authorization request in `query`, parsed and checked here (its client exists
- * and may use that redirect URI). Never taken from the page as already parsed.
+ * and may use that redirect URI). Never taken from the page as already parsed. Resolves
+ * with the answer to send if the request is no good, or if the app's published identity
+ * can't be fetched. Throws if it couldn't be checked (an outage, say).
  */
 async function authorizationIn(oauth: OAuthHelpers, origin: string, query: unknown) {
-  if (typeof query !== "string") throw new Error("query must be a string");
-  const request = await oauth.parseAuthRequest(
-    new Request(`${origin}${AUTHORIZE_PATH}?${query.replace(/^\?/, "")}`),
-  );
-  return { request, consent: await oauth.describeConsent(request) };
+  if (typeof query !== "string") return json({ error: "invalid_request" }, 400);
+  try {
+    const request = await oauth.parseAuthRequest(
+      new Request(`${origin}${AUTHORIZE_PATH}?${query.replace(/^\?/, "")}`),
+    );
+    return { request, consent: await oauth.describeConsent(request) };
+  } catch (error) {
+    // What the library throws for every fault in the request itself.
+    if (error instanceof AuthorizationError) return json({ error: "invalid_request" }, 400);
+    if (error instanceof CimdFetchError) return json({ error: "app_unreachable" }, 502);
+    throw error;
+  }
 }
 
 /** Every grant `accountId` has given, a page at a time. */
@@ -129,16 +140,12 @@ export function connector(env: Env, jazz: () => Jazz, accounts: ConnectorAccount
   async function api(request: Request, url: URL): Promise<Response> {
     if (request.method !== "POST") return new Response(null, { status: 405 });
     const { oauth } = at(url.origin);
-    const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+    const body = ((await request.json().catch(() => null)) ?? {}) as Record<string, unknown>;
     const route = url.pathname.slice(API.length);
 
     if (route === "request") {
-      let authorization;
-      try {
-        authorization = await authorizationIn(oauth, url.origin, body.query);
-      } catch {
-        return json({ error: "invalid_request" }, 400);
-      }
+      const authorization = await authorizationIn(oauth, url.origin, body.query);
+      if (authorization instanceof Response) return authorization;
       const { request: asked, consent } = authorization;
       const deny = new URL(consent.redirectUri);
       deny.searchParams.set("error", "access_denied");
@@ -156,12 +163,8 @@ export function connector(env: Env, jazz: () => Jazz, accounts: ConnectorAccount
     if (!accountId) return json({ error: "signed_out" }, 401);
 
     if (route === "approve") {
-      let authorization;
-      try {
-        authorization = await authorizationIn(oauth, url.origin, body.query);
-      } catch {
-        return json({ error: "invalid_request" }, 400);
-      }
+      const authorization = await authorizationIn(oauth, url.origin, body.query);
+      if (authorization instanceof Response) return authorization;
       // Tokens for an account the Worker can't act as would be useless: the page links first.
       if (!(await accounts.isLinked(accountId))) return json({ error: "not_linked" }, 409);
       const { request: asked, consent } = authorization;

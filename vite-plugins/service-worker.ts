@@ -18,7 +18,7 @@ const SKIP_CHUNK = /^classicReader\b/;
  * Jazz's Wasm engine comes in two builds, and it loads one: the "plain" one unless the
  * schema uses end-to-end encryption, which this app's doesn't. Both are in the bundle, so
  * leave the full one (6 MB gzipped) out. If the schema ever gets encryption, swap these,
- * or the installed app won't open offline.
+ * or the installed app won't open offline (a test checks the schema for it).
  */
 const SKIP_WASM = /(^|\/)jazz_wasm(_bg)?-/;
 const NEEDED_WASM = /(^|\/)jazz_wasm_plain_bg-/;
@@ -68,8 +68,11 @@ export function serviceWorker(): Plugin {
         for (const item of Object.values(bundle)) {
           if (item.type === "chunk" && item.isEntry) visit(item.fileName);
         }
-        if (![...files].some((file) => NEEDED_WASM.test(file))) {
-          this.error("The service worker's file list lost Jazz's Wasm engine (NEEDED_WASM)");
+        const wasm = [...files].filter((file) => file.endsWith(".wasm"));
+        if (wasm.length !== 1 || !NEEDED_WASM.test(wasm[0]!)) {
+          this.error(
+            `The service worker should precache just Jazz's plain Wasm engine, not: ${wasm.join(", ") || "none"}. See SKIP_WASM and NEEDED_WASM.`,
+          );
         }
         // The page is precached as "/".
         files.delete("index.html");
