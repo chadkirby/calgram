@@ -45,7 +45,7 @@ type Reader = Pick<Db, "all" | "one">;
 /**
  * `db` (or a transaction of it) with every `all` and `one` asking only for rows
  * `accountId` created, which are the ones the app's permissions let it read. Jazz (as of
- * 2.0.0-beta.11) has the core answer a backend client's read for everyone's rows and
+ * 2.0.0-beta.12) has the core answer a backend client's read for everyone's rows and
  * checks the permissions afterwards, here. Without the filter, a `limit` is used up by
  * other accounts' rows before they are dropped, and each new client downloads every
  * account's.

@@ -22,7 +22,7 @@ const worker = jazzWorker(
       // Accounts from before Jazz's post-quantum keys, and browsers still running an older
       // build, sign in with Ed25519. Jazz would accept that where such accounts already
       // exist (production) but refuse it on a new store (local, previews). There it would
-      // also break the connector: after a reload, jazz-tools 2.0.0-beta.11's
+      // also break the connector: after a reload, jazz-tools 2.0.0-beta.12's
       // `getDeviceAccountProof()` is an Ed25519 proof even for an account with a
       // post-quantum key.
       deviceAccounts: { classicalKeys: "accept" },
