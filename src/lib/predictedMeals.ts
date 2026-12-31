@@ -4,9 +4,11 @@ import { DateTime } from "luxon";
 import { app } from "../../jazz/jazz.generated";
 import { toMeal, useAllMealsLoaded, type Meal } from "@/lib/data";
 import { useNetworkStatus } from "@/hooks/useNetworkStatus";
+import type { MealWeightUnit } from "@/schema";
 import { CalorieCalculator } from "@/utils/CalorieCalculator";
 import { predictDay, wallClock, type PredictedSlot } from "@/utils/DayPredictor";
 import { normalizeFoodName } from "@/utils/FoodPredictor";
+import { WeightConverter } from "@/utils/WeightConverter";
 import { SyncErrorHandler, withSyncErrorHandling } from "@/utils/SyncErrorHandler";
 
 /** After a tap logs a prediction, taps on predictions are ignored for this long. */
@@ -29,7 +31,10 @@ export interface HandledSlot {
   mealId?: string;
 }
 
-/** A predicted slot, completed with what logging it needs. Not a meal until accepted. */
+/**
+ * A predicted slot, completed with what logging it needs. Not a meal until accepted. Its
+ * weight is the slot's rounded to what the row shows, so a tap logs the amount on the row.
+ */
 export interface PredictedMeal extends PredictedSlot {
   key: string;
   /** Today at the slot's time, in the device's zone. */
@@ -37,7 +42,8 @@ export interface PredictedMeal extends PredictedSlot {
   foodCategory: string;
   caloriesPerGram: number;
   caloriesPerDisplayUnit?: Meal["caloriesPerDisplayUnit"];
-  displayUnit?: Meal["displayUnit"];
+  /** The unit the row shows the weight in. */
+  displayUnit: MealWeightUnit;
   totalCalories: number;
 }
 
@@ -182,9 +188,17 @@ export function writeHandled(day: string, slots: readonly HandledSlot[]) {
   }
 }
 
+/** `grams` rounded to the amount shown for it in `unit`. */
+function gramsAsShown(grams: number, unit: MealWeightUnit): number {
+  const shown = WeightConverter.roundForDisplay(WeightConverter.fromGrams(grams, unit), unit);
+  // Too light to show in this unit (1 g in kg): keep the weight rather than log nothing.
+  return shown > 0 ? WeightConverter.toGrams(shown, unit) : grams;
+}
+
 /**
  * The predicted meals to show for `selectedDay`. None unless that day is today and the
- * full meal history has loaded: the launch's first list holds only today's meals.
+ * full meal history has loaded: the launch's first list holds only today's meals. A food
+ * last logged without a unit is shown in `preferredUnit`.
  */
 export function computePredictedMeals({
   meals,
@@ -192,12 +206,14 @@ export function computePredictedMeals({
   selectedDay,
   now,
   handled,
+  preferredUnit,
 }: {
   meals: readonly Meal[] | undefined;
   historyLoaded: boolean;
   selectedDay: string;
   now: DateTime;
   handled: readonly HandledSlot[];
+  preferredUnit: MealWeightUnit;
 }): PredictedMeal[] {
   const today = now.toISODate();
   if (!meals || !historyLoaded || !today || selectedDay !== today) return [];
@@ -231,17 +247,20 @@ export function computePredictedMeals({
       .set({ hour: Math.floor(slot.minutes / 60), minute: slot.minutes % 60 })
       .toISO();
     if (!source || !timestamp) return [];
+    const displayUnit = source.displayUnit ?? preferredUnit;
+    const weightInGrams = gramsAsShown(slot.weightInGrams, displayUnit);
     return [
       {
         ...slot,
+        weightInGrams,
         key: repeat ? `${name}#${repeat}` : name,
         timestamp,
         foodCategory: source.foodCategory,
         caloriesPerGram: source.caloriesPerGram,
         caloriesPerDisplayUnit: source.caloriesPerDisplayUnit,
-        displayUnit: source.displayUnit,
+        displayUnit,
         totalCalories: CalorieCalculator.calculateMealCalories(
-          slot.weightInGrams,
+          weightInGrams,
           source.caloriesPerGram,
         ),
       },
@@ -253,7 +272,11 @@ export function computePredictedMeals({
  * Predicted meals for the Daily page's selected date, with the actions a row offers.
  * `meals` is the page's meal list: today's meals at launch, every meal once loaded.
  */
-export function usePredictedMeals(meals: readonly Meal[] | undefined, selectedDate: string) {
+export function usePredictedMeals(
+  meals: readonly Meal[] | undefined,
+  selectedDate: string,
+  preferredUnit: MealWeightUnit,
+) {
   const db = useDb();
   const { updateSyncStatus } = useNetworkStatus();
   const historyLoaded = useAllMealsLoaded();
@@ -283,8 +306,9 @@ export function usePredictedMeals(meals: readonly Meal[] | undefined, selectedDa
         selectedDay,
         now: DateTime.fromISO(today),
         handled,
+        preferredUnit,
       }),
-    [meals, historyLoaded, selectedDay, handled, today],
+    [meals, historyLoaded, selectedDay, handled, today, preferredUnit],
   );
 
   /** Remember that `slot` was logged as `meal`, so it doesn't come back today. */

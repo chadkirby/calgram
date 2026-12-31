@@ -65,6 +65,22 @@ export class WeightConverter {
     return this.fromGrams(grams, toUnit);
   }
 
+  /** Decimal places a weight is shown with: finer for small amounts. */
+  private static displayDecimals(value: number, unit: WeightUnit): number {
+    if (unit === "g") return value < 10 ? 1 : 0;
+    return value < 1 ? 2 : 1;
+  }
+
+  /**
+   * Round a weight to the amount `formatDisplay` shows for it
+   * @param value - The weight value
+   * @param unit - The weight unit
+   * @returns The value as displayed
+   */
+  static roundForDisplay(value: number, unit: WeightUnit): number {
+    return Number(value.toFixed(this.displayDecimals(value, unit)));
+  }
+
   /**
    * Format weight value for display with appropriate precision
    * @param value - The weight value
@@ -74,20 +90,7 @@ export class WeightConverter {
   static formatDisplay(value: number, unit: WeightUnit): string {
     if (value === 0) return `0${unit}`;
 
-    // Use appropriate decimal places based on unit and value size
-    let decimals = 1;
-
-    if (unit === "g") {
-      decimals = value < 10 ? 1 : 0;
-    } else if (unit === "oz") {
-      decimals = value < 1 ? 2 : 1;
-    } else if (unit === "lb" || unit === "lbs") {
-      decimals = value < 1 ? 2 : 1;
-    } else if (unit === "kg") {
-      decimals = value < 1 ? 2 : 1;
-    }
-
-    const formatted = value.toFixed(decimals);
+    const formatted = value.toFixed(this.displayDecimals(value, unit));
     // Remove trailing zeros after decimal point only
     const cleaned = formatted.replace(/(\.\d*)0+$/, (_, dot) => (dot === "." ? "" : dot));
 

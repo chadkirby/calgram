@@ -86,6 +86,7 @@ function DailyPageContent() {
   const { predicted, accept, markAccepted, dismiss, mealDeleted } = usePredictedMeals(
     meals,
     selectedDate,
+    UnitPreferenceManager.getMealWeightUnit(profile),
   );
   // Add Meal starts from the predicted meal nearest the time the sheet was opened.
   const [addMealOpenedAt, setAddMealOpenedAt] = useState(0);
@@ -421,7 +422,6 @@ function DailyPageContent() {
                           )}
                           <PredictedMealRow
                             meal={slot}
-                            preferredUnit={UnitPreferenceManager.getMealWeightUnit(profile)}
                             onAccept={() => void accept(slot)}
                             onEdit={() =>
                               setEditingPrediction({

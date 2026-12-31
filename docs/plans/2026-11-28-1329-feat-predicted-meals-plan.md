@@ -47,7 +47,7 @@ Sammy's feeding routine is stable: the same foods, at about the same weights, in
 
 **Acting on a prediction**
 
-- R7. Tapping a predicted row logs a meal with the predicted food and weight, stamped with the current time.
+- R7. Tapping a predicted row logs a meal with the predicted food and weight, stamped with the current time. The weight logged is the rounded weight the row shows, and the meal sheet opened from the row starts from it too.
 - R8. An edit control on the row opens the meal sheet prefilled with the predicted food, weight, calories and time. Saving logs the meal as edited. Closing the sheet leaves the prediction in place.
 - R9. A dismiss control removes the prediction for the rest of the day on that device.
 - R10. A meal logged today with the same food, within 2 hours of a prediction's time, clears that prediction. One meal clears at most one prediction.
