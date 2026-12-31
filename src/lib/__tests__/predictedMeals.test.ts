@@ -11,6 +11,7 @@ import {
   writeHandled,
   type HandledSlot,
 } from "../predictedMeals";
+import { CalorieCalculator } from "@/utils/CalorieCalculator";
 import type { PredictedSlot } from "@/utils/DayPredictor";
 
 const NOW = DateTime.fromISO("2026-11-27T18:00:00.000-08:00", { setZone: true });
@@ -212,11 +213,17 @@ describe("computePredictedMeals", () => {
       `${day(i + 1)}T14:00:00.000-08:00`,
       10,
       i === 0
-        ? { caloriesPerGram: 4, foodCategory: "new bag", displayUnit: "oz" }
+        ? { caloriesPerGram: 4, foodCategory: "new bag", displayUnit: "g" }
         : { caloriesPerGram: 3.5 },
     ),
   );
-  const args = { now: NOW, selectedDay: TODAY, historyLoaded: true, handled: [] };
+  const args = {
+    now: NOW,
+    selectedDay: TODAY,
+    historyLoaded: true,
+    handled: [],
+    preferredUnit: "g" as const,
+  };
 
   it("completes a slot from the food's most recent meal", () => {
     const [predicted] = computePredictedMeals({ ...args, meals: history });
@@ -224,13 +231,40 @@ describe("computePredictedMeals", () => {
       foodName: "Kibble",
       foodCategory: "new bag",
       caloriesPerGram: 4,
-      displayUnit: "oz",
+      displayUnit: "g",
       weightInGrams: 10,
       totalCalories: 40,
     });
     expect(
       DateTime.fromISO(predicted.timestamp, { setZone: true }).toFormat("yyyy-MM-dd HH:mm"),
     ).toBe(`${TODAY} 14:00`);
+  });
+
+  it.each([
+    { grams: 17.6, unit: "g", label: "18g", logged: 18, calories: 72 },
+    { grams: 5.64, unit: "g", label: "5.6g", logged: 5.6, calories: 22.4 },
+    { grams: 9.97, unit: "g", label: "10g", logged: 10, calories: 40 },
+    { grams: 100, unit: "oz", label: "3.5oz", logged: 99.22325, calories: 396.89 },
+    { grams: 10, unit: "oz", label: "0.35oz", logged: 9.922325, calories: 39.69 },
+  ] as const)(
+    "logs the $label its row shows for $grams g",
+    ({ grams, unit, label, logged, calories }) => {
+      const meals = history.map((m) => ({ ...m, weightInGrams: grams, displayUnit: unit }));
+      const [predicted] = computePredictedMeals({ ...args, meals });
+      expect(CalorieCalculator.getFormattedWeight(predicted, unit)).toBe(label);
+      expect(predicted).toMatchObject({ weightInGrams: logged, totalCalories: calories });
+    },
+  );
+
+  it("uses the preferred unit for a food logged without one", () => {
+    const meals = history.map((m) => ({ ...m, displayUnit: undefined }));
+    const [predicted] = computePredictedMeals({ ...args, meals, preferredUnit: "oz" });
+    expect(predicted).toMatchObject({ displayUnit: "oz", weightInGrams: 9.922325 });
+  });
+
+  it("keeps a weight too light to show in its unit", () => {
+    const meals = history.map((m) => ({ ...m, weightInGrams: 1, displayUnit: "kg" as const }));
+    expect(computePredictedMeals({ ...args, meals })[0].weightInGrams).toBe(1);
   });
 
   it("takes calories from a meal of that food logged today, under another spelling", () => {

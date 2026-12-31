@@ -34,11 +34,11 @@ function historyMeal(
 }
 
 /** `days` days of the same routine: raw at 8:00, kibble at 13:00 and at 19:00. */
-async function seedRoutine(page: Page, days = 10) {
+async function seedRoutine(page: Page, days = 10, dinnerGrams = 18) {
   const mealEntries = Array.from({ length: days }, (_, i) => i + 1).flatMap((d) => [
     historyMeal(d, 8, "raw", 10, 4.5),
     historyMeal(d, 13, "kibble", 10, 3.5),
-    historyMeal(d, 19, "kibble", 18, 3.5),
+    historyMeal(d, 19, "kibble", dinnerGrams, 3.5),
   ]);
   const settings = await openDataCard(page);
   await importFile(page, {
@@ -127,6 +127,27 @@ test("an empty day lists the predicted meals, and tapping one logs it", async ({
   await expect(page.getByTestId("meal-entry")).toContainText("6:30 PM");
   await expect(page.getByTestId("daily-total")).toHaveText("35.0");
   expect(await predictedSummary(page)).toEqual([SKELETON[0], SKELETON[2]]);
+});
+
+test("a prediction logs the rounded weight it shows", async ({ page }) => {
+  await startNewAccount(page);
+  await seedRoutine(page, 10, 17.6);
+  await expect(predictedRows(page)).toHaveCount(3);
+  expect(await predictedSummary(page)).toEqual(SKELETON);
+
+  // The sheet opened from the row starts at the same amount.
+  await page.getByRole("button", { name: "Change kibble before logging" }).last().click();
+  const sheet = page.getByRole("dialog", { name: /^Log a meal for / });
+  await expect(sheet.getByLabel("Meal weight input")).toHaveValue("18");
+  await page.keyboard.press("Escape");
+  await expect(sheet).toBeHidden();
+
+  // 18 g at 3.5 kcal/g, not 17.6 g.
+  await page.getByRole("button", { name: "Log kibble, 18g, now" }).click();
+  await expect(mealNames(page)).toHaveText(["kibble"]);
+  await expect(page.getByTestId("daily-total")).toHaveText("63.0");
+  await page.getByTestId("meal-entry").getByRole("button").first().click();
+  await expect(page.getByLabel("Meal weight input")).toHaveValue("18");
 });
 
 test("a prediction can be dismissed, and a meal logged by hand clears the one it matches", async ({

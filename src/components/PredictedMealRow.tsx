@@ -1,12 +1,10 @@
 import { Edit, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { PredictedMeal } from "@/lib/predictedMeals";
-import type { MealWeightUnit } from "@/schema";
 import { CalorieCalculator } from "@/utils/CalorieCalculator";
 
 interface PredictedMealRowProps {
   meal: PredictedMeal;
-  preferredUnit: MealWeightUnit;
   /** Log the meal as predicted, at the current time. */
   onAccept: () => void;
   /**
@@ -22,14 +20,8 @@ interface PredictedMealRowProps {
  * A meal the day is expected to hold, shown in the meal list until it is logged or
  * dismissed. It is not a meal: nothing here counts toward the day's totals.
  */
-export function PredictedMealRow({
-  meal,
-  preferredUnit,
-  onAccept,
-  onEdit,
-  onDismiss,
-}: PredictedMealRowProps) {
-  const weight = CalorieCalculator.getFormattedWeight(meal, preferredUnit);
+export function PredictedMealRow({ meal, onAccept, onEdit, onDismiss }: PredictedMealRowProps) {
+  const weight = CalorieCalculator.getFormattedWeight(meal, meal.displayUnit);
   const time = CalorieCalculator.formatTimeForDisplay(meal.timestamp);
   const calories = `${meal.totalCalories.toFixed(1)} cal`;
   // The same buttons and icons as a logged row, in the same place.
